@@ -167,8 +167,13 @@ class LifeOsRepository(private val dao: LifeOsDao) {
         dao.insertOrUpdateHealthLog(HealthLogEntity.fromDomain(log))
     }
 
-    suspend fun insertVaultNote(note: VaultNote) {
-        dao.insertVaultNote(VaultNoteEntity.fromDomain(note))
+    suspend fun insertVaultNote(note: VaultNote) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val stored = VaultNoteEntity.fromDomain(note).copy(
+            title = com.example.personallifeos.util.VaultCrypto.encrypt(note.title, "${note.id}:title"),
+            content = com.example.personallifeos.util.VaultCrypto.encrypt(note.content, "${note.id}:content"),
+            isEncrypted = true
+        )
+        dao.insertVaultNote(stored)
     }
 
     suspend fun deleteVaultNote(noteId: String) {
@@ -237,7 +242,8 @@ class LifeOsRepository(private val dao: LifeOsDao) {
         senderSource: SmsSenderSource = SmsSenderSource.REAL_DEVICE_INBOX,
         overrideType: TransactionType? = null,
         overrideAmountToman: Long? = null,
-        overrideTitle: String? = null
+        overrideTitle: String? = null,
+        receivedAtMillis: Long = System.currentTimeMillis()
     ): SmsRegistrationResult {
         val key = parsed.idempotencyKey
 
@@ -249,7 +255,7 @@ class LifeOsRepository(private val dao: LifeOsDao) {
                 SmsProcessingHistoryEntity(
                     id = historyId,
                     timestampMillis = System.currentTimeMillis(),
-                    receivedTimeFa = PersianUtils.getPersianDateString(),
+                    receivedTimeFa = com.example.personallifeos.util.JalaliDate.fromMillis(receivedAtMillis).persian(),
                     senderAddress = parsed.senderAddress ?: "نامشخص",
                     senderSource = senderSource.name,
                     detectedBank = parsed.bank.name,
@@ -310,7 +316,7 @@ class LifeOsRepository(private val dao: LifeOsDao) {
             title = autoTitle,
             amount = finalAmount,
             category = parsed.suggestedCategory,
-            date = PersianUtils.getPersianDateString(),
+            date = com.example.personallifeos.util.JalaliDate.fromMillis(receivedAtMillis).persian(),
             isSmsParsed = true,
             bankName = parsed.bank.faName,
             type = finalType.name,
@@ -328,7 +334,7 @@ class LifeOsRepository(private val dao: LifeOsDao) {
         val historyEntity = SmsProcessingHistoryEntity(
             id = historyId,
             timestampMillis = System.currentTimeMillis(),
-            receivedTimeFa = PersianUtils.getPersianDateString(),
+            receivedTimeFa = com.example.personallifeos.util.JalaliDate.fromMillis(receivedAtMillis).persian(),
             senderAddress = parsed.senderAddress ?: "نامشخص",
             senderSource = senderSource.name,
             detectedBank = parsed.bank.name,

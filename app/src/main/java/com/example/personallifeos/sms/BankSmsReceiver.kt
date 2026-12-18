@@ -29,6 +29,7 @@ class BankSmsReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        if (!com.example.personallifeos.data.local.LocalPreferences(context).smsEnabled) return
 
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
         val pendingResult = goAsync()
@@ -38,9 +39,10 @@ class BankSmsReceiver : BroadcastReceiver() {
                 val db = AppDatabase.getInstance(context)
                 val dao = db.lifeOsDao()
 
-                for (sms in messages) {
-                    val sender = sms.originatingAddress ?: ""
-                    val body = sms.messageBody ?: ""
+                BankSmsProcessingEngine.setEngineActive(true)
+                for ((sender, parts) in messages.groupBy { it.originatingAddress ?: "" }) {
+                    val body = parts.joinToString("") { it.messageBody ?: "" }
+                    val receivedAt = parts.first().timestampMillis
 
                     val parsed = BankSmsProcessingEngine.parse(body, sender)
                     if (parsed.isOtpOrServiceMessage || parsed.isFailedTransaction || parsed.amountToman <= 0) {
@@ -55,7 +57,7 @@ class BankSmsReceiver : BroadcastReceiver() {
                             SmsProcessingHistoryEntity(
                                 id = UUID.randomUUID().toString(),
                                 timestampMillis = System.currentTimeMillis(),
-                                receivedTimeFa = PersianUtils.getPersianDateString(),
+                                receivedTimeFa = com.example.personallifeos.util.JalaliDate.fromMillis(receivedAt).persian(),
                                 senderAddress = sender,
                                 senderSource = SmsSenderSource.LIVE_NOTIFICATION.name,
                                 detectedBank = parsed.bank.name,
@@ -85,11 +87,12 @@ class BankSmsReceiver : BroadcastReceiver() {
                     val result = repository.registerSmsTransaction(
                         parsed = parsed,
                         channel = SmsProcessingChannel.LIVE_RECEIVER,
-                        senderSource = SmsSenderSource.LIVE_NOTIFICATION
+                        senderSource = SmsSenderSource.LIVE_NOTIFICATION,
+                        receivedAtMillis = receivedAt
                     )
 
                     if (result.isSuccess) {
-                        Log.i(TAG, "Successfully recorded SMS transaction: ${parsed.summaryFa}")
+                        Log.i(TAG, "Successfully recorded SMS transaction")
                         showBankNotification(context, parsed)
                     } else {
                         Log.d(TAG, "SMS skipped or duplicate: ${result.errorMessageFa}")
@@ -136,6 +139,7 @@ class BankSmsReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentTitle(titleText)
             .setContentText(bodyText)
             .setStyle(NotificationCompat.BigTextStyle().bigText("${parsed.summaryFa}\nاین تراکنش به‌صورت خودکار در بخش هزینه‌ها ثبت شد."))

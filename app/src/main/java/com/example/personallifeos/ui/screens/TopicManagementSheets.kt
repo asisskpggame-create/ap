@@ -170,11 +170,11 @@ fun AddTaskOrTopicChooserSheet(
     var taskDescription by remember(isOpen) { mutableStateOf("") }
     var taskPriority by remember(isOpen) { mutableStateOf(TaskPriority.HIGH) }
     var taskCategory by remember(isOpen) { mutableStateOf(TaskCategory.WORK) }
-    var taskDueDate by remember(isOpen) { mutableStateOf("۱۴۰۵/۰۸/۰۷") }
+    var taskDueDate by remember(isOpen) { mutableStateOf(com.example.personallifeos.util.JalaliDate.daysFromNow(2)) }
     var selectedTopicId by remember(isOpen, initialSelectedTopicId) { mutableStateOf(initialSelectedTopicId) }
     var isMajorMission by remember(isOpen) { mutableStateOf(false) }
     var enableTaskReminder by remember(isOpen) { mutableStateOf(true) }
-    var taskReminderTime by remember(isOpen) { mutableStateOf("۱۴۰۵/۰۸/۰۷ - ۱۸:۰۰") }
+    var taskReminderTime by remember(isOpen) { mutableStateOf(com.example.personallifeos.util.JalaliDate.daysFromNow(2) + " - ۱۸:۰۰") }
     var taskReminderDelayMinutes by remember(isOpen) { mutableIntStateOf(15) }
     var taskRepeatMode by remember(isOpen) { mutableStateOf(ReminderRepeatMode.ONCE) }
     var subtaskInput by remember(isOpen) { mutableStateOf("") }
@@ -185,7 +185,7 @@ fun AddTaskOrTopicChooserSheet(
     var topicDesc by remember(isOpen) { mutableStateOf("") }
     var topicIconKey by remember(isOpen) { mutableStateOf("SVG_UNIVERSITY") }
     var topicColor by remember(isOpen) { mutableLongStateOf(0xFF06B6D4L) }
-    var topicStartDate by remember(isOpen) { mutableStateOf("۱۴۰۵/۰۸/۰۵") }
+    var topicStartDate by remember(isOpen) { mutableStateOf(PersianUtils.getPersianDateString()) }
     var topicEndDate by remember(isOpen) { mutableStateOf("۱۴۰۵/۱۲/۲۹") }
     var topicPriority by remember(isOpen) { mutableStateOf(TaskPriority.HIGH) }
     var topicTag by remember(isOpen) { mutableStateOf("پروژه و مسیر") }

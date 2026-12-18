@@ -1,194 +1,90 @@
-name: Build & Release Personal Life OS APK
-
+name: Android CI and signed release
 on:
+  pull_request:
   push:
-    branches: [ "main", "master" ]
-    tags: [ "v*" ]
+    branches: [main, master, 'hotfix/**']
+    tags: ['v*']
   workflow_dispatch:
-
 permissions:
-  contents: write
-
+  contents: read
 jobs:
-  build-and-release-apk:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
         with:
           java-version: '21'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run unit and accounting tests
+        run: bash ./gradlew testDebugUnitTest --no-configuration-cache --stacktrace
+      - name: Build debug APK for verification only
+        run: bash ./gradlew assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
         with:
-          gradle-version: '9.3.1'
-
-      - name: Grant Execute Permission for Gradlew
-        run: |
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-          else
-            gradle wrapper --gradle-version 9.3.1
-            chmod +x gradlew
-          fi
-
-      - name: Restore Debug Keystore (Preserves Firebase Google Sign-In SHA-1)
-        run: |
-          if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android -keypass android \
-              -alias androiddebugkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Prepare Release Keystore
-        run: |
-          if [ ! -f my-upload-key.jks ]; then
-            keytool -genkeypair -v \
-              -keystore my-upload-key.jks \
-              -storepass androidrelease -keypass androidrelease \
-              -alias upload \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Personal Life OS,O=AIStudio,C=US"
-          fi
-
-      - name: Ensure .env and Firebase Config exist for Standalone APK Build
-        run: |
-          if [ ! -f .env ]; then
-            cp .env.example .env || echo "GEMINI_API_KEY=" > .env
-          fi
-          if [ ! -f app/google-services.json ]; then
-            cat << 'EOF' > app/google-services.json
-          {
-            "project_info": {
-              "project_number": "957078935606",
-              "project_id": "gen-lang-client-0280793534",
-              "storage_bucket": "gen-lang-client-0280793534.firebasestorage.app"
-            },
-            "client": [
-              {
-                "client_info": {
-                  "mobilesdk_app_id": "1:957078935606:android:925e0574c700d106c9a097",
-                  "android_client_info": {
-                    "package_name": "com.aistudio.personallifeos.kxmpzq"
-                  }
-                },
-                "oauth_client": [
-                  {
-                    "client_id": "957078935606-m9055dtit0577lvkjmp2sqvffbld1ueg.apps.googleusercontent.com",
-                    "client_type": 1,
-                    "android_info": {
-                      "package_name": "com.aistudio.personallifeos.kxmpzq",
-                      "certificate_hash": "24f9fedb0e3af68bfe2bf6b906ce1114aa87b09d"
-                    }
-                  },
-                  {
-                    "client_id": "957078935606-nfbplhuqu6k4g2j1r5rm83m4e04u8s8t.apps.googleusercontent.com",
-                    "client_type": 3
-                  }
-                ],
-                "api_key": [
-                  {
-                    "current_key": "AIzaSyDniF4amC-qH1eL1NqLKOvo6EgZdqhvda8"
-                  }
-                ],
-                "services": {
-                  "appinvite_service": {
-                    "other_platform_oauth_client": [
-                      {
-                        "client_id": "957078935606-nfbplhuqu6k4g2j1r5rm83m4e04u8s8t.apps.googleusercontent.com",
-                        "client_type": 3
-                      }
-                    ]
-                  }
-                }
-              }
-            ],
-            "configuration_version": "1"
-          }
-          EOF
-          fi
-
-          if [ ! -f app/src/main/res/values/firebase_applet_config.xml ]; then
-            mkdir -p app/src/main/res/values
-            cat << 'EOF' > app/src/main/res/values/firebase_applet_config.xml
-          <?xml version="1.0" encoding="utf-8" standalone="no"?>
-          <resources>
-              <string name="firestore_database_id" translatable="false">ai-studio-android-personal-a911cedb-55ed-4d73-8197-39f8e08a22de</string>
-          </resources>
-          EOF
-          fi
-
-      - name: Run Unit & Accounting Verification Suite
-        run: |
-          ./gradlew testDebugUnitTest --no-configuration-cache --stacktrace || gradle testDebugUnitTest --no-configuration-cache --stacktrace
-
-      - name: Build Signed Debug & Release APKs
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: androidrelease
-          KEY_PASSWORD: androidrelease
-        run: |
-          ./gradlew assembleDebug assembleRelease --stacktrace || gradle assembleDebug assembleRelease --stacktrace
-          mkdir -p release-assets
-          cp app/build/outputs/apk/debug/app-debug.apk release-assets/Personal-Life-OS-v1.7.0R-TopicsAndMissions-Debug.apk
-          cp app/build/outputs/apk/release/app-release.apk release-assets/Personal-Life-OS-v1.7.0R-TopicsAndMissions-Release.apk
-
-      - name: Upload APK Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: Personal-Life-OS-v1.7.0R-APKs
-          path: release-assets/*.apk
+          name: Personal-Life-OS-1.7.1-CI-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
-      - name: Publish GitHub Release with APK
-        uses: softprops/action-gh-release@v2
+  release:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
         with:
-          tag_name: v1.7.0R-${{ github.run_number }}
-          name: "Personal Life OS v1.7.0R (Topics & Mission Management + Smart Android Alarms + SVG Vector Icons)"
-          body: |
-            ## Personal Life OS v1.7.0R — Topics & Mission Management System + SVG Vector Edition (`versionCode = 8`)
-
-            سیستم‌عامل جامع مدیریت زندگی شخصی، تاپیک‌ها و مأموریت‌ها، یادآوری هوشمند اندروید، مدیریت پیامک‌های بانکی (موتور هوشمند پردازش پیامک بانکی - BankSmsProcessingEngine) و دستیار هوشمند فارسی.
-
-            ---
-
-            ### راهنمای دانلود و نصب فایل‌های APK (نسخه `1.7.0R` - `versionCode = 8`)
-            - **`Personal-Life-OS-v1.7.0R-TopicsAndMissions-Debug.apk` (پیشنهادی):** امضا شده با کلید اصلی پروژه؛ قابل نصب و آپدیت مستقیم روی تمام نسخه‌های قبلی (۱.۱ تا ۱.۷) بدون پاک شدن داده‌ها (مهاجرت غیرمخرب دیتابیس Room به نسخه ۸ و انتقال خودکار فایل‌های کش قدیمی).
-            - **`Personal-Life-OS-v1.7.0R-TopicsAndMissions-Release.apk`:** نسخه ریلیز بهینه‌سازی‌شده نیتیو اندروید (Jetpack Compose + Material 3 + Room v8).
-
-            ---
-
-            ### قابلیت‌های کلیدی نسخه `v1.7.0R` (`versionCode = 8`)
-            1. **بخش جامع مدیریت پیامک‌های بانکی (`BankSmsManagementScreen` + `BankSmsProcessingEngine`):**
-               - پیشخوان وضعیت زنده موتور، مدیریت مجوز `READ_SMS`، گزارش سلامت و عیب‌یابی، شمارنده‌های واقعی پردازش، صف بررسی و تأیید دستی با محاسبه مجدد دقیق ریال/تومان، میز آزمایش امن پیامک (`Test Bench`) و صفحات اختصاصی تاریخچه ممیزی و گزارش عملکرد با پشتیبانی از دکمه بازگشت و بنر بازگردانی آنی (`Undo`).
-               - ثبت اتمیک تراکنش مالی و سابقه ممیزی در دیتابیس Room با `@Transaction` و کلید ضدتکرار ۶۴ کاراکتری `SHA-256`.
-            2. **سیستم حرفه‌ای مدیریت تاپیک‌ها، پروژه‌ها و مأموریت‌ها (`Topics & Mission Management System`):**
-               - پنجره انتخاب مدرن هنگام لمس دکمه افزودن در بخش «اهداف و مسیر»: انتخاب بین **ایجاد وظیفه مستقل (New Task)** یا **ایجاد تاپیک جدید (New Topic)**.
-               - ساخت تاپیک با نام، هدف، آیکون اختصاصی SVG، رنگ اختصاصی، تاریخ شروع و پایان، اولویت، برچسب، یادداشت اختصاصی و قالب‌های آماده (دانشگاه، پروژه‌های فیلم‌برداری، کسب‌وکار، زندگی شخصی، مطالعه، اهداف بلندمدت) و قابلیت کپی از الگوی تاپیک.
-               - فضای کاری و داشبورد اختصاصی هر تاپیک (`TopicWorkspaceDialog`) با محاسبه واقعی درصد پیشرفت (مثلاً ۶ از ۱۰ وظیفه = ۶۰٪)، شمارش وظایف تکمیل‌شده، در حال انجام، عقب‌افتاده و نزدیک‌ترین مهلت.
-               - مدیریت کامل وظایف داخل هر تاپیک: وضعیت‌های چهارگانه (`TODO`, `IN_PROGRESS`, `DONE`, `CANCELLED`)، چک‌لیست و زیرمجموعه‌ها (`Subtasks`)، تعیین مأموریت اصلی (`Major Mission`)، انتقال وظیفه بین تاپیک‌ها و ثبت تاریخچه فعالیت‌ها (`Activity Log`).
-            3. **موتور یادآوری هوشمند اندروید (`SmartReminderManager` + `ReminderBroadcastReceiver`):**
-               - زمان‌بندی واقعی با `AlarmManager` و `NotificationChannel` اندروید حتی در زمان بسته بودن اپلیکیشن.
-               - پشتیبانی از تکرار (`ONCE`, `DAILY`, `WEEKLY`, `MONTHLY`)، یادآوری قبل از موعد، تعویق اعلان (`Snooze`) مستقیم از داخل نوتیفیکیشن، باز شدن مستقیم وظیفه با لمس اعلان و لغو خودکار یادآوری پس از تکمیل یا حذف وظیفه.
-            4. **دریافت خودکار پیامک‌های بانکی در پس‌زمینه (`BankSmsReceiver`):**
-               - گیرنده برودکست نیتیو جهت استخراج خودکار مبالغ و ثبت فوری تراکنش‌ها و نمایش اعلان بی‌درنگ به محض دریافت پیامک از ۳۴ بانک ایرانی.
-            5. **کاشی تنظیمات سریع و ویجت صفحه اصلی (`QuickVoiceTile` + `LifeOsQuickWidget`):**
-               - کاشی نوار بالای گوشی برای ضبط سریع صوتی و ویجت صفحه اصلی برای دسترسی ۱-لمسی به ثبت هزینه، کارها و ویس.
-            6. **جایگزینی کامل اموجی‌ها با آیکون‌های برداری (`SVG / Vector Drawables`):**
-               - طراحی آیکون‌های برداری XML اندروید (`ic_svg_topic_*.xml`) و سیستم یکپارچه `AppSvgIcons` در سراسر رابط کاربری.
-          files: |
-            release-assets/Personal-Life-OS-v1.7.0R-TopicsAndMissions-Debug.apk
-            release-assets/Personal-Life-OS-v1.7.0R-TopicsAndMissions-Release.apk
-          draft: false
-          prerelease: false
+          java-version: '21'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore original signing key (never generate a replacement)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KS_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_CERT_SHA256: ${{ secrets.RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KS_B64" || -z "$RELEASE_KEYSTORE_PASSWORD" || -z "$RELEASE_KEY_ALIAS" || -z "$RELEASE_KEY_PASSWORD" || -z "$RELEASE_CERT_SHA256" ]]; then
+            echo "::error::Original APK signing keystore and credentials are required; publication blocked to prevent incompatible updates."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KS_B64" | base64 --decode > "$RUNNER_TEMP/production.jks"
+          echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/production.jks" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ secrets.RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          bash ./gradlew assembleRelease --stacktrace
+          mkdir -p release-assets
+          cp app/build/outputs/apk/release/app-release.apk release-assets/Personal-Life-OS-v1.7.1.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          "$tools" verify --verbose --print-certs release-assets/Personal-Life-OS-v1.7.1.apk > "$RUNNER_TEMP/cert.txt"
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/cert.txt" | tr '[:upper:]' '[:lower:]')
+          expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+            echo "::error::Signed APK certificate differs from the original installed release. Publication blocked."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Personal-Life-OS-v1.7.1-signed
+          path: release-assets/Personal-Life-OS-v1.7.1.apk
+          if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.7.1
+          name: Personal Life OS v1.7.1 - Critical fixes
+          body_path: RELEASE_FIX_v1.7.1.md
+          files: release-assets/Personal-Life-OS-v1.7.1.apk
+          fail_on_unmatched_files: true
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/production.jks"

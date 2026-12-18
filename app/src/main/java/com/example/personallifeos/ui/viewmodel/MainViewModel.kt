@@ -64,6 +64,7 @@ import java.util.UUID
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
+    private val localPreferences = com.example.personallifeos.data.local.LocalPreferences(appContext)
     private val database = AppDatabase.getInstance(application)
     private val repository = LifeOsRepository(database.lifeOsDao())
 
@@ -169,14 +170,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _defaultHealth = HealthLog(
         id = "hl1",
         date = PersianUtils.getPersianDateString(),
-        sleepHours = 7.5f,
-        sleepQuality = "good",
-        waterGlasses = 6,
-        exerciseMinutes = 45,
-        exerciseType = "بدنسازی و هوازی",
-        caloriesBurned = 480,
-        dailyCalorieIntake = 1850,
-        lastScannedFoodSummary = "سینه مرغ گریل و سالاد کینوا (۴۲۰ کالری • ۳۸ گرم پروتئین)"
+        sleepHours = 0f,
+        sleepQuality = "",
+        waterGlasses = 0,
+        exerciseMinutes = 0,
+        exerciseType = "",
+        caloriesBurned = 0,
+        dailyCalorieIntake = 0,
+        lastScannedFoodSummary = ""
     )
 
     private val _healthLog = MutableStateFlow(_defaultHealth)
@@ -195,101 +196,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val quickPresets: StateFlow<List<QuickPreset>> = _quickPresets.asStateFlow()
 
     // Scheduled & Recurring Expenses
-    private val _recurringExpenses = MutableStateFlow(
-        listOf(
-            RecurringExpenseItem(
-                id = "rec_1",
-                title = "اشتراک اینترنت فیبر نوری",
-                amount = 450_000L,
-                category = "قبوض و اینترنت",
-                frequency = RecurringFrequency.MONTHLY,
-                nextDueDate = "۱۴۰۵/۰۸/۲۵",
-                isActive = true,
-                note = "پرداخت آنلاین خودکار",
-                createdAt = "۱۴۰۵/۰۸/۰۱"
-            ),
-            RecurringExpenseItem(
-                id = "rec_2",
-                title = "بیمه تکمیلی درمان",
-                amount = 1_200_000L,
-                category = "بیمه و سلامت",
-                frequency = RecurringFrequency.MONTHLY,
-                nextDueDate = "۱۴۰۵/۰۸/۳۰",
-                isActive = true,
-                note = "کسر اتوماتیک از حساب",
-                createdAt = "۱۴۰۵/۰۸/۰۱"
-            ),
-            RecurringExpenseItem(
-                id = "rec_3",
-                title = "باشگاه ورزشی و تندرستی",
-                amount = 850_000L,
-                category = "ورزش و سلامت",
-                frequency = RecurringFrequency.MONTHLY,
-                nextDueDate = "۱۴۰۵/۰۹/۰۱",
-                isActive = true,
-                note = "تمدید کارت عضویت",
-                createdAt = "۱۴۰۵/۰۸/۰۱"
-            ),
-            RecurringExpenseItem(
-                id = "rec_4",
-                title = "خرید هفتگی میوه و خواربار",
-                amount = 350_000L,
-                category = "سوپرمارکت و روزمره",
-                frequency = RecurringFrequency.WEEKLY,
-                nextDueDate = "۱۴۰۵/۰۸/۱۲",
-                isActive = true,
-                note = "جمعه‌ها",
-                createdAt = "۱۴۰۵/۰۸/۰۱"
-            )
-        )
-    )
+    private val _recurringExpenses = MutableStateFlow(localPreferences.recurring())
     val recurringExpenses: StateFlow<List<RecurringExpenseItem>> = _recurringExpenses.asStateFlow()
 
     // Long-Term Goals & Projects (Section 4.1 & 4.2 of Roadmap)
-    private val _goals = MutableStateFlow(
-        listOf(
-            GoalItem(
-                id = "g1",
-                title = "صندوق ذخیره اضطراری ۶ ماهه",
-                description = "پس‌انداز مستمر ماهانه برای امنیت مالی و پوشش هزینه‌های ضروری",
-                targetDate = "۱۴۰۵/۱۲/۲۹",
-                progressPercent = 65,
-                nextAction = "انتقال ۳ میلیون تومان به حساب پس‌انداز بلوبانک",
-                category = TaskCategory.FINANCE,
-                targetBudgetToman = 90_000_000L
-            ),
-            GoalItem(
-                id = "g2",
-                title = "تسلط بر معماری سیستم‌های توزیع‌شده و Kotlin",
-                description = "مطالعه عمیق، پیاده‌سازی پروژه‌های عملی و تست‌های یکپارچه",
-                targetDate = "۱۴۰۵/۱۰/۳۰",
-                progressPercent = 78,
-                nextAction = "مطالعه فصل ۴ کتاب طراحی سیستم‌های داده‌محور",
-                category = TaskCategory.STUDY
-            ),
-            GoalItem(
-                id = "g3",
-                title = "تناسب اندام و کاهش درصد چربی",
-                description = "۴ جلسه تمرین هوازی و قدرتی در هفته به همراه پایش کالری",
-                targetDate = "۱۴۰۵/۰۹/۳۰",
-                progressPercent = 52,
-                nextAction = "۴۵ دقیقه تمرین هوازی امروز عصر",
-                category = TaskCategory.HEALTH
-            )
-        )
-    )
+    private val _goals = MutableStateFlow(localPreferences.goals())
     val goals: StateFlow<List<GoalItem>> = _goals.asStateFlow()
 
     // Category Monthly Budgets
-    private val _categoryBudgets = MutableStateFlow(
-        listOf(
-            CategoryBudget("سوپرمارکت و روزمره", 8_000_000L),
-            CategoryBudget("غذا و رستوران", 4_500_000L),
-            CategoryBudget("حمل و نقل", 3_000_000L),
-            CategoryBudget("کافه و دخانیات", 2_000_000L),
-            CategoryBudget("خرید عمومی", 6_000_000L)
-        )
-    )
+    private val _categoryBudgets = MutableStateFlow(localPreferences.budgets())
     val categoryBudgets: StateFlow<List<CategoryBudget>> = _categoryBudgets.asStateFlow()
 
     // Customizable Dashboard Cards (Section 6 of Roadmap)
@@ -305,7 +220,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isPomodoroRunning = MutableStateFlow(false)
     val isPomodoroRunning: StateFlow<Boolean> = _isPomodoroRunning.asStateFlow()
 
-    private val _completedPomodoroSessions = MutableStateFlow(3)
+    private val _completedPomodoroSessions = MutableStateFlow(0)
     val completedPomodoroSessions: StateFlow<Int> = _completedPomodoroSessions.asStateFlow()
 
     private var pomodoroJob: Job? = null
@@ -347,7 +262,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _activeFloatingBanner = MutableStateFlow<BankNotificationItem?>(null)
     val activeFloatingBanner: StateFlow<BankNotificationItem?> = _activeFloatingBanner.asStateFlow()
 
-    private val _isSmsEngineActive = MutableStateFlow(BankSmsProcessingEngine.isEngineActive())
+    private val _isSmsEngineActive = MutableStateFlow(localPreferences.smsEnabled)
     val isSmsEngineActive: StateFlow<Boolean> = _isSmsEngineActive.asStateFlow()
 
     init {
@@ -359,20 +274,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-        val sampleParsed = IranianBankSmsEngine.parse(
-            "بانک ملی ایران\nواریز: ۱,۲۵۰,۰۰۰ ریال\nبه: ۰۱*****۱۲۳۴\nمانده: ۴۵,۸۹۰,۰۰۰ ریال\nپیگیری: ۸۸۷۷۱۱",
-            "98300017"
-        )
-        _bankNotifications.value = listOf(
-            BankNotificationItem(
-                id = "seed_notif_1",
-                sender = "98300017",
-                rawText = "بانک ملی ایران - واریز ۱,۲۵۰,۰۰۰ ریال",
-                parsedResult = sampleParsed,
-                receivedAt = "۱۰:۳۰",
-                isRead = false
-            )
-        )
+        BankSmsProcessingEngine.setEngineActive(localPreferences.smsEnabled)
+
     }
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(
@@ -472,7 +375,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     category = TaskCategory.WORK,
                     priority = if (idx == 0) TaskPriority.URGENT else template.priority,
                     completed = false,
-                    dueDate = "۱۴۰۵/۰۸/۱۰",
+                    dueDate = com.example.personallifeos.util.JalaliDate.daysFromNow(5),
                     createdAt = PersianUtils.getPersianDateString(),
                     topicId = topicId,
                     status = TaskStatus.TODO,
@@ -759,7 +662,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun postponeTaskToTomorrow(task: TaskItem) {
         viewModelScope.launch {
-            val newDate = "۱۴۰۵/۰۸/۰۶ (فردا)"
+            val newDate = com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusDays(1)).persian()
             val updatedLog = (task.activityLog + "تعویق مهلت انجام به فردا ($newDate)").takeLast(12)
             repository.updateTask(task.copy(dueDate = newDate, activityLog = updatedLog))
             val parentTopic = topics.value.find { it.id == task.topicId }
@@ -819,11 +722,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             title = title,
             description = description,
             targetDate = targetDate,
-            progressPercent = 15,
+            progressPercent = 0,
             nextAction = nextAction,
             category = category
         )
         _goals.value = listOf(g) + _goals.value
+        localPreferences.saveGoals(_goals.value)
     }
 
     fun updateGoalProgress(goalId: String, deltaPercent: Int) {
@@ -831,10 +735,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (g.id == goalId) g.copy(progressPercent = (g.progressPercent + deltaPercent).coerceIn(0, 100))
             else g
         }
+        localPreferences.saveGoals(_goals.value)
     }
 
     fun deleteGoal(goalId: String) {
         _goals.value = _goals.value.filterNot { it.id == goalId }
+        localPreferences.saveGoals(_goals.value)
     }
 
     fun addHabit(title: String, category: TaskCategory = TaskCategory.HEALTH) {
@@ -964,6 +870,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateCategoryBudget(category: String, newLimitToman: Long) {
+        if (newLimitToman < 0) return
         val existing = _categoryBudgets.value.any { it.category == category }
         if (existing) {
             _categoryBudgets.value = _categoryBudgets.value.map {
@@ -972,6 +879,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             _categoryBudgets.value = _categoryBudgets.value + CategoryBudget(category, newLimitToman)
         }
+        localPreferences.saveBudgets(_categoryBudgets.value)
     }
 
     // =========================================================================
@@ -989,9 +897,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (title.isBlank() || amount <= 0L) return
         val calculatedDue = nextDueDate.ifBlank {
             when (frequency) {
-                RecurringFrequency.DAILY -> "فردا • ساعت ۰۹:۰۰"
-                RecurringFrequency.WEEKLY -> "۱۴۰۵/۰۸/۱۲ (هفته آینده)"
-                RecurringFrequency.MONTHLY -> "۱۴۰۵/۰۹/۰۱ (ماه آینده)"
+                RecurringFrequency.DAILY -> com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusDays(1)).persian() + " • ساعت ۰۹:۰۰"
+                RecurringFrequency.WEEKLY -> com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusWeeks(1)).persian()
+                RecurringFrequency.MONTHLY -> com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusMonths(1)).persian()
             }
         }
         val newRecurring = RecurringExpenseItem(
@@ -1006,6 +914,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             createdAt = PersianUtils.getPersianDateString()
         )
         _recurringExpenses.value = listOf(newRecurring) + _recurringExpenses.value
+        localPreferences.saveRecurring(_recurringExpenses.value)
 
         // Also register an entity reminder so the system notifies the user
         upsertEntityReminder(
@@ -1021,10 +930,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _recurringExpenses.value = _recurringExpenses.value.map { item ->
             if (item.id == id) item.copy(isActive = !item.isActive) else item
         }
+        localPreferences.saveRecurring(_recurringExpenses.value)
     }
 
     fun deleteRecurringExpense(id: String) {
         _recurringExpenses.value = _recurringExpenses.value.filterNot { it.id == id }
+        localPreferences.saveRecurring(_recurringExpenses.value)
         cancelEntityReminder(ReminderEntityType.DAILY_EXPENSE, id)
     }
 
@@ -1040,13 +951,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         // Advance next due date
         val advancedDue = when (item.frequency) {
-            RecurringFrequency.DAILY -> "فردا • ساعت ۰۹:۰۰"
-            RecurringFrequency.WEEKLY -> "۷ روز آینده"
-            RecurringFrequency.MONTHLY -> "۳۰ روز آینده"
+            RecurringFrequency.DAILY -> com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusDays(1)).persian() + " • ساعت ۰۹:۰۰"
+            RecurringFrequency.WEEKLY -> com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusWeeks(1)).persian()
+            RecurringFrequency.MONTHLY -> com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusMonths(1)).persian()
         }
         _recurringExpenses.value = _recurringExpenses.value.map {
             if (it.id == item.id) it.copy(nextDueDate = advancedDue) else it
         }
+        localPreferences.saveRecurring(_recurringExpenses.value)
     }
 
     // =========================================================================
@@ -1181,7 +1093,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 topicTitle = topicTitle,
                 repeatMode = repeatMode,
                 snoozeIntervalMinutes = snoozeIntervalMinutes,
-                triggerEpochMillis = System.currentTimeMillis() + 3600_000L,
+                triggerEpochMillis = com.example.personallifeos.util.JalaliDate.reminderEpoch(triggerTime),
                 isEnabled = true
             )
             repository.upsertReminder(updatedItem)
@@ -1239,6 +1151,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // =========================================================================
 
     fun setSmsEngineActive(active: Boolean) {
+        localPreferences.smsEnabled = active
         BankSmsProcessingEngine.setEngineActive(active)
         _isSmsEngineActive.value = active
     }
@@ -1339,7 +1252,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         senderSource = SmsSenderSource.USER_MANUAL_ENTRY
                     )
                 }
-                "تراکنش ${PersianUtils.formatToman(parsed.amountToman)} (${parsed.direction.faName}) از ${parsed.bank.faName} با موفقیت ثبت شد ✓"
+                "تراکنش ${PersianUtils.formatToman(parsed.amountToman)} (${parsed.direction.faName}) از ${parsed.bank.faName} برای ثبت ارسال شد"
             }
         }
     }
@@ -1609,10 +1522,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val aiMessage = when {
                 intent.intentType == DetectedIntentType.ANALYTICS_QUERY -> {
-                    val totalExp = PersianUtils.aggregateExpensesToman(expenses.value)
-                    val totalInc = PersianUtils.aggregateIncomesToman(expenses.value)
-                    val safe = PersianUtils.calculateSafeToSpend(25_000_000L, expenses.value, debts.value)
-                    val topCat = expenses.value
+                    val monthlyExpenses = PersianUtils.expensesThisMonth(expenses.value)
+                    val totalExp = PersianUtils.aggregateExpensesToman(monthlyExpenses)
+                    val totalInc = PersianUtils.aggregateIncomesToman(monthlyExpenses)
+                    val safe = PersianUtils.calculateSafeToSpend(categoryBudgets.value.sumOf { it.monthlyLimitToman }, monthlyExpenses, debts.value)
+                    val topCat = monthlyExpenses
                         .filter { it.type == TransactionType.EXPENSE }
                         .groupBy { it.category }
                         .maxByOrNull { e -> e.value.sumOf { it.amount } }
@@ -1621,7 +1535,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val debtRem = PersianUtils.aggregateTotalDebtsRemainingToman(debts.value)
 
                     val analysisText = buildString {
-                        appendLine("گزارش تحلیلی واقعی (بازه ۳۰ روز اخیر و ۷ روز اخیر):")
+                        appendLine("گزارش تراکنش‌های ثبت‌شده در ماه جاری:")
                         appendLine("• مجموع درآمد: ${PersianUtils.formatToman(totalInc)}")
                         appendLine("• مجموع هزینه خالص (بدون انتقال داخلی): ${PersianUtils.formatToman(totalExp)}")
                         if (topCat != null) {
@@ -1683,9 +1597,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             "EXPENSE" -> addExpense(draft.title, draft.amountToman, draft.category, type = TransactionType.EXPENSE)
             "INCOME" -> addExpense(draft.title, draft.amountToman, draft.category, type = TransactionType.INCOME)
             "TRANSFER" -> addExpense(draft.title, draft.amountToman, draft.category, type = TransactionType.TRANSFER)
-            "DEBT" -> addDebt(draft.title, draft.personOrAccount ?: "طلبکار", draft.amountToman, "۱۴۰۵/۰۸/۳۰", DebtType.DEBT)
-            "RECEIVABLE" -> addDebt(draft.title, draft.personOrAccount ?: "بدهکار", draft.amountToman, "۱۴۰۵/۰۸/۳۰", DebtType.RECEIVABLE)
-            "TASK" -> addTask(draft.title, TaskCategory.WORK, TaskPriority.HIGH, "۱۴۰۵/۰۸/۰۶")
+            "DEBT" -> addDebt(draft.title, draft.personOrAccount ?: "طلبکار", draft.amountToman, com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusMonths(1)).persian(), DebtType.DEBT)
+            "RECEIVABLE" -> addDebt(draft.title, draft.personOrAccount ?: "بدهکار", draft.amountToman, com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusMonths(1)).persian(), DebtType.RECEIVABLE)
+            "TASK" -> addTask(draft.title, TaskCategory.WORK, TaskPriority.HIGH, com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusDays(1)).persian())
         }
 
         _messages.value = _messages.value.map {
@@ -1693,7 +1607,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     requiresConfirmation = false,
                     actionDraft = draft.copy(isExecuted = true),
-                    text = it.text + "\n\nتأیید شد و با موفقیت در دیتابیس ثبت گردید."
+                    text = it.text + "\n\nتأیید شد و درخواست ثبت ارسال شد."
                 )
             } else it
         }
@@ -1789,12 +1703,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun exportEncryptedAesBackup(passphrase: String): String {
         val plain = exportBackupJson()
-        return PersianUtils.encryptBackupAesGcm(plain, passphrase.ifBlank { "1234" })
+        require(passphrase.length >= 12) { "A strong backup password is required" }
+        return PersianUtils.encryptBackupAesGcm(plain, passphrase)
     }
 
     fun resetData() {
         viewModelScope.launch {
             repository.resetAllData()
+            localPreferences.clear()
+            _goals.value = emptyList()
+            _categoryBudgets.value = emptyList()
+            _recurringExpenses.value = emptyList()
+            setSmsEngineActive(false)
             IranianBankSmsEngine.resetDefaultState()
             _pendingReviewSms.value = null
             _healthLog.value = _defaultHealth

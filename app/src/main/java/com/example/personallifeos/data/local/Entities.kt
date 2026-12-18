@@ -146,7 +146,7 @@ data class TopicEntity(
     val reminderEnabled: Boolean = true,
     val reminderTime: String? = null,
     val topicNote: String = "",
-    val createdAt: String = "۱۴۰۵/۰۸/۰۱"
+    val createdAt: String = com.example.personallifeos.util.JalaliDate.today().persian()
 ) {
     fun toDomain() = TopicItem(
         id = id,

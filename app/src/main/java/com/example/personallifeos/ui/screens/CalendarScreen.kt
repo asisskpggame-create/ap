@@ -54,10 +54,23 @@ fun CalendarScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedCalendarTab by remember { mutableStateOf("MONTHLY") } // MONTHLY, WEEKLY, DAILY
-    var selectedDayNumber by remember { mutableIntStateOf(5) }
+    val today = com.example.personallifeos.util.JalaliDate.today()
+    var month by remember { mutableStateOf(today.copy(day = 1)) }
+    var selectedDayNumber by remember { mutableIntStateOf(today.day) }
 
     val daysOfWeekFa = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
-    val daysInMonth = (1..30).toList()
+    val firstWeekday = ((month.toGregorian()?.dayOfWeek?.value ?: 6) + 1) % 7
+    val daysInMonth = List(firstWeekday) { 0 } + (1..month.monthLength()).toList()
+    val selectedDate = month.copy(day = selectedDayNumber)
+    val selectedTasks = tasks.filter { task ->
+        val date = com.example.personallifeos.util.JalaliDate.parse(task.dueDate)
+        if (selectedCalendarTab == "MONTHLY" || selectedCalendarTab == "DAILY") date == selectedDate
+        else {
+            val first = selectedDate.toGregorian()
+            val actual = date?.toGregorian()
+            first != null && actual != null && !actual.isBefore(first) && actual.isBefore(first.plusDays(7))
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -137,18 +150,18 @@ fun CalendarScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = {}) {
+                IconButton(onClick = { month = month.nextMonth(1); selectedDayNumber = 1 }) {
                     Icon(Icons.Default.ArrowForward, contentDescription = "ماه بعد", tint = MaterialTheme.colorScheme.primary)
                 }
 
                 Text(
-                    text = "آبان ۱۴۰۵",
+                    text = "${PersianUtils.JALALI_MONTH_NAMES[month.month - 1]} ${PersianUtils.formatPersianNumber(month.year.toLong())}",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                IconButton(onClick = {}) {
+                IconButton(onClick = { month = month.nextMonth(-1); selectedDayNumber = 1 }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "ماه قبل", tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -191,8 +204,9 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             week.forEach { dayNum ->
+                                if (dayNum == 0) { Spacer(modifier = Modifier.weight(1f)); return@forEach }
                                 val isSelected = dayNum == selectedDayNumber
-                                val isToday = dayNum == 5
+                                val isToday = month.copy(day = dayNum) == today
                                 val bg = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
                                 val textCol = if (isSelected) Color.Black else (if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
 
@@ -228,11 +242,7 @@ fun CalendarScreen(
         // Today's Events
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppSectionHeader(
-                    title = "رویدادهای ${PersianUtils.formatPersianNumber(selectedDayNumber.toLong())} آبان",
-                    actionText = "مشاهده همه",
-                    onActionClick = {}
-                )
+                Text("وظایف ${selectedDate.persian()}", fontWeight = FontWeight.Bold)
 
                 AppCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -245,24 +255,13 @@ fun CalendarScreen(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        EventItemRow(
-                            time = "۱۰:۰۰",
-                            title = "جلسه هماهنگی و بررسی پروژه",
-                            category = "کاری",
-                            dotColor = CyanPrimary
-                        )
-                        EventItemRow(
-                            time = "۱۴:۰۰",
-                            title = "مطالعه و نگارش پایان‌نامه",
-                            category = "تحصیلی",
-                            dotColor = CyanPrimary
-                        )
-                        EventItemRow(
-                            time = "۱۹:۰۰",
-                            title = "ورزش بدنسازی و تمرین هوازی",
-                            category = "سلامت",
-                            dotColor = AmberWarning
-                        )
+                        if (selectedTasks.isEmpty()) Text("وظیفه‌ای برای این بازه ثبت نشده است.")
+                        selectedTasks.forEach { task ->
+                            Box(modifier = Modifier.clickable { onOpenTask(task) }) {
+                                EventItemRow(task.dueDate, task.title, task.category.titleFa,
+                                    if (task.completed) Color.Gray else CyanPrimary)
+                            }
+                        }
                     }
                 }
             }

@@ -661,7 +661,8 @@ private fun generate30DaysData(habit: HabitItem): List<HeatmapDayData> {
         val isToday = (offset == 0)
         val dayNum = i + 1
 
-        val dayOfWeekIndex = (i + 3) % 7
+        val gregorianDate = java.time.LocalDate.now().plusDays(offset.toLong())
+        val dayOfWeekIndex = (gregorianDate.dayOfWeek.value + 1) % 7
         val dayOfWeekFa = dayNames[dayOfWeekIndex]
 
         val dayLabelFa = when (offset) {
@@ -670,15 +671,7 @@ private fun generate30DaysData(habit: HabitItem): List<HeatmapDayData> {
             else -> "${PersianUtils.formatPersianNumber((-offset).toString())} روز پیش"
         }
 
-        // Calculate Jalali date string approximating last 30 days of Aban/Mehr 1405
-        val baseDay = 5 // today is 5th of Aban
-        val calculatedDay = baseDay + offset
-        val jalaliDateFa = if (calculatedDay > 0) {
-            "۱۴۰۵/۰۸/${if (calculatedDay < 10) "۰$calculatedDay" else calculatedDay}"
-        } else {
-            val prevMonthDay = 30 + calculatedDay
-            "۱۴۰۵/۰۷/${if (prevMonthDay < 10) "۰$prevMonthDay" else prevMonthDay}"
-        }
+        val jalaliDateFa = com.example.personallifeos.util.JalaliDate.fromGregorian(gregorianDate).persian()
 
         // Determine completion and intensity
         val isCompleted: Boolean
@@ -696,15 +689,9 @@ private fun generate30DaysData(habit: HabitItem): List<HeatmapDayData> {
                 isCompleted = true
                 intensity = if (daysAgo <= 2 && streak >= 5) 3 else 2
             } else {
-                // Historical pattern deterministic hash
-                val hash = ((habit.title.hashCode() + i * 31) and 0x7FFFFFFF) % 100
-                if (hash > 40) {
-                    isCompleted = true
-                    intensity = if (hash > 80) 3 else if (hash > 60) 2 else 1
-                } else {
-                    isCompleted = false
-                    intensity = 0
-                }
+                // Older days have no recorded history; never fabricate completion.
+                isCompleted = false
+                intensity = 0
             }
         }
 

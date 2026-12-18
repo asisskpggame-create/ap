@@ -229,17 +229,23 @@ object PersianUtils {
         return map.mapValues { it.value.setScale(0, RoundingMode.HALF_UP).toLong() }
     }
 
+    fun expensesThisMonth(expenses: List<ExpenseItem>, today: JalaliDate = JalaliDate.today()): List<ExpenseItem> =
+        expenses.filter { expense ->
+            val date = JalaliDate.parse(expense.date)
+            date != null && date.year == today.year && date.month == today.month && date.day <= today.day
+        }
+
     fun calculateSafeToSpend(
         monthlyBudgetToman: Long,
         expenses: List<ExpenseItem>,
         debts: List<DebtItem>,
-        currentDayOfMonth: Int = 5
+        currentDayOfMonth: Int = JalaliDate.today().day
     ): SafeToSpendSummary {
         val totalIncome = aggregateIncomesToman(expenses)
         val totalExpense = aggregateExpensesToman(expenses)
         val unsettledDebt = aggregateTotalDebtsRemainingToman(debts)
-        val effectiveCap = if (totalIncome > monthlyBudgetToman) totalIncome else monthlyBudgetToman
-        val safeToSpend = maxOf(0L, effectiveCap - totalExpense - (unsettledDebt / 2))
+        val effectiveCap = if (monthlyBudgetToman > 0) minOf(totalIncome, monthlyBudgetToman) else totalIncome
+        val safeToSpend = maxOf(0L, effectiveCap - totalExpense - unsettledDebt)
         val daysElapsed = currentDayOfMonth.coerceAtLeast(1)
         val estimatedEndOfMonth = BigDecimal.valueOf(totalExpense)
             .multiply(BigDecimal.valueOf(30))
@@ -254,7 +260,7 @@ object PersianUtils {
             safeToSpendToman = safeToSpend,
             estimatedEndOfMonthExpenseToman = estimatedEndOfMonth,
             hasEnoughData = expenses.isNotEmpty(),
-            formulaExplanationFa = "فرمول: سقف بودجه/درآمد (${formatToman(effectiveCap)}) منهای هزینه‌های واقعی (${formatToman(totalExpense)}) و تعهد قسط نزدیک"
+            formulaExplanationFa = "تخمین محافظه‌کارانه: درآمد ثبت‌شده/سقف بودجه (${formatToman(effectiveCap)}) منهای هزینه‌های واقعی (${formatToman(totalExpense)}) و تعهد بدهی ثبت‌شده"
         )
     }
 
@@ -503,24 +509,25 @@ object PersianUtils {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
         val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val spec = PBEKeySpec(passphrase.toCharArray(), salt, 10000, 256)
+        val spec = PBEKeySpec(passphrase.toCharArray(), salt, 600000, 256)
         val secretKey = SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(128, iv))
         val cipherBytes = cipher.doFinal(plainJson.toByteArray(Charsets.UTF_8))
         val combined = salt + iv + cipherBytes
-        return Base64.encodeToString(combined, Base64.NO_WRAP)
+        return "v2:" + Base64.encodeToString(combined, Base64.NO_WRAP)
     }
 
     fun decryptBackupAesGcm(encryptedBase64: String, passphrase: String): String? {
         return try {
-            val combined = Base64.decode(encryptedBase64, Base64.NO_WRAP)
+            val isV2 = encryptedBase64.startsWith("v2:")
+            val combined = Base64.decode(encryptedBase64.removePrefix("v2:"), Base64.NO_WRAP)
             if (combined.size < 29) return null
             val salt = combined.copyOfRange(0, 16)
             val iv = combined.copyOfRange(16, 28)
             val cipherBytes = combined.copyOfRange(28, combined.size)
             val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            val spec = PBEKeySpec(passphrase.toCharArray(), salt, 10000, 256)
+            val spec = PBEKeySpec(passphrase.toCharArray(), salt, if (isV2) 600000 else 10000, 256)
             val secretKey = SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(128, iv))
@@ -547,6 +554,6 @@ object PersianUtils {
     }
 
     fun getPersianDateString(): String {
-        return "۱۴۰۵/۰۸/۰۵ (۰۵ آبان)"
+        return JalaliDate.today().persian()
     }
 }

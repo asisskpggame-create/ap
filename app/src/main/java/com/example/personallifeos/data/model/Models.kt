@@ -56,7 +56,7 @@ data class TaskItem(
     val priority: TaskPriority,
     val completed: Boolean = false,
     val dueDate: String,
-    val createdAt: String = "۱۴۰۵/۰۸/۰۱",
+    val createdAt: String = com.example.personallifeos.util.JalaliDate.today().persian(),
     val linkedDebtId: String? = null,
     val topicId: String? = null,
     val description: String = "",
@@ -79,7 +79,7 @@ data class TopicItem(
     val description: String,
     val iconEmoji: String = "SVG_TARGET",
     val colorHex: Long = 0xFF06B6D4,
-    val startDate: String = "۱۴۰۵/۰۸/۰۱",
+    val startDate: String = com.example.personallifeos.util.JalaliDate.today().persian(),
     val endDate: String? = null,
     val priority: TaskPriority = TaskPriority.HIGH,
     val tagOrCategory: String = "عمومی",
@@ -88,7 +88,7 @@ data class TopicItem(
     val reminderEnabled: Boolean = true,
     val reminderTime: String? = null,
     val topicNote: String = "",
-    val createdAt: String = "۱۴۰۵/۰۸/۰۱"
+    val createdAt: String = com.example.personallifeos.util.JalaliDate.today().persian()
 ) {
     val name: String get() = title
     val categoryTag: String get() = tagOrCategory
@@ -111,11 +111,11 @@ data class TopicDashboardStats(
          * Computes real-time topic progress strictly from the topic's actual tasks.
          * Example: 6 completed out of 10 active tasks = 60%.
          */
-        fun compute(topic: TopicItem, allTasks: List<TaskItem>, todayJalali: String = "۱۴۰۵/۰۸/۰۵"): TopicDashboardStats {
+        fun compute(topic: TopicItem, allTasks: List<TaskItem>, todayJalali: String = com.example.personallifeos.util.JalaliDate.today().persian()): TopicDashboardStats {
             return compute(topic.id, allTasks, todayJalali)
         }
 
-        fun compute(topicId: String, allTasks: List<TaskItem>, todayJalali: String = "۱۴۰۵/۰۸/۰۵"): TopicDashboardStats {
+        fun compute(topicId: String, allTasks: List<TaskItem>, todayJalali: String = com.example.personallifeos.util.JalaliDate.today().persian()): TopicDashboardStats {
             val topicTasks = allTasks.filter { it.topicId == topicId }
             val activePool = topicTasks.filter { it.status != TaskStatus.CANCELLED }
             val total = activePool.size
@@ -303,7 +303,7 @@ data class RecurringExpenseItem(
     val nextDueDate: String,
     val isActive: Boolean = true,
     val note: String = "",
-    val createdAt: String = "۱۴۰۵/۰۸/۰۵"
+    val createdAt: String = com.example.personallifeos.util.JalaliDate.today().persian()
 )
 
 data class DebtItem(
