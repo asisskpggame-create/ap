@@ -1,0 +1,483 @@
+From 6481af9f5dfd0d1efa9efd7598f192531e12cd0d Mon Sep 17 00:00:00 2001
+From: Personal Life OS AI Contributor <mmadghost71@gmail.com>
+Date: Fri, 18 Dec 2026 20:48:14 +0000
+Subject: [PATCH] feat(TOP-01): improve TopicsScreen UI states, filtering, and
+ unit tests
+
+---
+ .../personallifeos/ui/screens/TopicsScreen.kt | 211 +++++++++++++-----
+ .../personallifeos/topics/TopicsFilterTest.kt |  74 ++++++
+ 2 files changed, 230 insertions(+), 55 deletions(-)
+ create mode 100644 app/src/test/java/com/example/personallifeos/topics/TopicsFilterTest.kt
+
+diff --git a/app/src/main/java/com/example/personallifeos/ui/screens/TopicsScreen.kt b/app/src/main/java/com/example/personallifeos/ui/screens/TopicsScreen.kt
+index c8bbb55..5058c47 100644
+--- a/app/src/main/java/com/example/personallifeos/ui/screens/TopicsScreen.kt
++++ b/app/src/main/java/com/example/personallifeos/ui/screens/TopicsScreen.kt
+@@ -3,10 +3,10 @@ package com.example.personallifeos.ui.screens
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
++import androidx.compose.foundation.horizontalScroll
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -14,21 +14,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.lazy.LazyColumn
+-import androidx.compose.foundation.lazy.LazyRow
+ import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.Add
+ import androidx.compose.material.icons.filled.Archive
+-import androidx.compose.material.icons.filled.CheckCircle
+-import androidx.compose.material.icons.filled.Flight
+-import androidx.compose.material.icons.filled.Home
++import androidx.compose.material.icons.filled.Close
+ import androidx.compose.material.icons.filled.School
+ import androidx.compose.material.icons.filled.Search
+-import androidx.compose.material.icons.filled.Work
+ import androidx.compose.material3.FloatingActionButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+@@ -40,10 +36,13 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSaveable
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
++import androidx.compose.ui.focus.FocusRequester
++import androidx.compose.ui.focus.focusRequester
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.platform.testTag
+ import androidx.compose.ui.text.font.FontWeight
+@@ -51,15 +50,46 @@ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import com.example.personallifeos.data.model.TaskItem
+-import com.example.personallifeos.data.model.TaskStatus
++import com.example.personallifeos.data.model.TopicDashboardStats
+ import com.example.personallifeos.data.model.TopicItem
+ import com.example.personallifeos.ui.components.AppCard
+ import com.example.personallifeos.ui.components.AppCircularProgressRing
+ import com.example.personallifeos.ui.components.AppFilterChip
++import com.example.personallifeos.ui.components.AppPrimaryButton
++import com.example.personallifeos.ui.components.AppSecondaryButton
++import com.example.personallifeos.ui.components.AppStatusBadge
+ import com.example.personallifeos.ui.components.AppSvgIcons
+-import com.example.personallifeos.ui.theme.CyanPrimary
++import com.example.personallifeos.ui.theme.AmberWarning
+ import com.example.personallifeos.util.PersianUtils
+ 
++/**
++ * Pure UI helper for filtering and ordering topics without mutating source models.
++ * Active topics appear before archived topics when viewing ALL.
++ */
++internal fun filterAndSortTopics(
++    topics: List<TopicItem>,
++    query: String,
++    filter: String
++): List<TopicItem> {
++    val trimmedQuery = query.trim()
++    return topics.filter { topic ->
++        val matchesSearch = trimmedQuery.isEmpty() ||
++            topic.title.contains(trimmedQuery, ignoreCase = true) ||
++            topic.description.contains(trimmedQuery, ignoreCase = true) ||
++            topic.tagOrCategory.contains(trimmedQuery, ignoreCase = true)
++        val matchesFilter = when (filter) {
++            "ACTIVE" -> topic.isActive && !topic.isArchived
++            "ARCHIVED" -> topic.isArchived
++            else -> true
++        }
++        matchesSearch && matchesFilter
++    }.sortedWith(
++        compareBy<TopicItem> { it.isArchived }
++            .thenByDescending { it.isActive }
++            .thenByDescending { it.priority.weight }
++    )
++}
++
+ @Composable
+ fun TopicsScreen(
+     topics: List<TopicItem>,
+@@ -68,19 +98,17 @@ fun TopicsScreen(
+     onAddNewTopicClick: () -> Unit,
+     modifier: Modifier = Modifier
+ ) {
+-    var searchQuery by remember { mutableStateOf("") }
+-    var selectedFilter by remember { mutableStateOf("ALL") } // ALL, ACTIVE, ARCHIVED
++    var searchQuery by rememberSaveable { mutableStateOf("") }
++    var selectedFilter by rememberSaveable { mutableStateOf("ALL") } // ALL, ACTIVE, ARCHIVED
++    val searchFocusRequester = remember { FocusRequester() }
+ 
+-    val filteredTopics = topics.filter { topic ->
+-        val matchesSearch = topic.title.contains(searchQuery, ignoreCase = true) ||
+-                topic.description.contains(searchQuery, ignoreCase = true)
+-        val matchesFilter = when (selectedFilter) {
+-            "ACTIVE" -> topic.isActive && !topic.isArchived
+-            "ARCHIVED" -> topic.isArchived
+-            else -> true
+-        }
+-        matchesSearch && matchesFilter
++    val filteredTopics = remember(topics, searchQuery, selectedFilter) {
++        filterAndSortTopics(topics, searchQuery, selectedFilter)
+     }
++    val hasActiveFilterOrQuery = searchQuery.isNotBlank() || selectedFilter != "ALL"
++
++    val activeCount = remember(topics) { topics.count { it.isActive && !it.isArchived } }
++    val archivedCount = remember(topics) { topics.count { it.isArchived } }
+ 
+     Box(modifier = modifier.fillMaxSize()) {
+         LazyColumn(
+@@ -120,12 +148,12 @@ fun TopicsScreen(
+                     )
+ 
+                     IconButton(
+-                        onClick = { /* toggle search bar focus */ },
++                        onClick = { searchFocusRequester.requestFocus() },
+                         modifier = Modifier.size(38.dp)
+                     ) {
+                         Icon(
+                             imageVector = Icons.Default.Search,
+-                            contentDescription = "جستجو",
++                            contentDescription = "فوکوس روی جستجو",
+                             tint = MaterialTheme.colorScheme.onSurfaceVariant
+                         )
+                     }
+@@ -137,10 +165,12 @@ fun TopicsScreen(
+                 OutlinedTextField(
+                     value = searchQuery,
+                     onValueChange = { searchQuery = it },
+-                    placeholder = { Text("جستجو در بین تاپیک‌ها و پروژه‌ها...", fontSize = 12.sp) },
++                    placeholder = { Text("جستجو در عنوان، توضیح یا برچسب تاپیک...", fontSize = 12.sp) },
+                     modifier = Modifier
+                         .fillMaxWidth()
+-                        .height(52.dp),
++                        .height(54.dp)
++                        .focusRequester(searchFocusRequester)
++                        .testTag("topics_search_field"),
+                     shape = RoundedCornerShape(16.dp),
+                     colors = OutlinedTextFieldDefaults.colors(
+                         focusedBorderColor = MaterialTheme.colorScheme.primary,
+@@ -149,16 +179,33 @@ fun TopicsScreen(
+                         unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                     ),
+                     leadingIcon = {
+-                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
++                        Icon(
++                            Icons.Default.Search,
++                            contentDescription = null,
++                            tint = MaterialTheme.colorScheme.onSurfaceVariant
++                        )
++                    },
++                    trailingIcon = {
++                        if (searchQuery.isNotEmpty()) {
++                            IconButton(onClick = { searchQuery = "" }) {
++                                Icon(
++                                    imageVector = Icons.Default.Close,
++                                    contentDescription = "پاک کردن جستجو",
++                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
++                                )
++                            }
++                        }
+                     },
+                     singleLine = true
+                 )
+             }
+ 
+-            // Filter Chips (همه, فعال, آرشیو شده)
++            // Filter Chips (همه, فعال, آرشیو شده) - scrollable on compact/rotated screens
+             item {
+                 Row(
+-                    modifier = Modifier.fillMaxWidth(),
++                    modifier = Modifier
++                        .fillMaxWidth()
++                        .horizontalScroll(rememberScrollState()),
+                     horizontalArrangement = Arrangement.spacedBy(8.dp)
+                 ) {
+                     AppFilterChip(
+@@ -171,18 +218,18 @@ fun TopicsScreen(
+                         text = "فعال",
+                         isSelected = selectedFilter == "ACTIVE",
+                         onClick = { selectedFilter = "ACTIVE" },
+-                        badgeCount = topics.count { it.isActive && !it.isArchived }
++                        badgeCount = activeCount
+                     )
+                     AppFilterChip(
+                         text = "آرشیو شده",
+                         isSelected = selectedFilter == "ARCHIVED",
+                         onClick = { selectedFilter = "ARCHIVED" },
+-                        badgeCount = topics.count { it.isArchived }
++                        badgeCount = archivedCount
+                     )
+                 }
+             }
+ 
+-            // Topic Cards List
++            // Topic Cards List or contextual Empty State
+             if (filteredTopics.isEmpty()) {
+                 item {
+                     AppCard(
+@@ -195,41 +242,64 @@ fun TopicsScreen(
+                             modifier = Modifier
+                                 .fillMaxWidth()
+                                 .padding(24.dp),
+-                            horizontalAlignment = Alignment.CenterHorizontally
++                            horizontalAlignment = Alignment.CenterHorizontally,
++                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                         ) {
+                             Icon(
+-                                imageVector = Icons.Default.School,
++                                imageVector = if (selectedFilter == "ARCHIVED") Icons.Default.Archive else Icons.Default.School,
+                                 contentDescription = null,
+                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                 modifier = Modifier.size(48.dp)
+                             )
+-                            Spacer(modifier = Modifier.height(10.dp))
+                             Text(
+-                                text = "تاپیکی در این بخش یافت نشد",
++                                text = if (hasActiveFilterOrQuery) {
++                                    "نتیجه‌ای مطابق جستجو یا فیلتر یافت نشد"
++                                } else {
++                                    "هنوز تاپیکی ساخته نشده است"
++                                },
+                                 fontSize = 14.sp,
+                                 fontWeight = FontWeight.Bold,
+                                 color = MaterialTheme.colorScheme.onSurface
+                             )
+-                            Spacer(modifier = Modifier.height(4.dp))
+                             Text(
+-                                text = "برای دسته‌بندی پروژه‌ها و کارها یک تاپیک جدید اضافه کنید.",
++                                text = if (hasActiveFilterOrQuery) {
++                                    "می‌توانید فیلترها را پاک کنید یا یک تاپیک جدید بسازید."
++                                } else {
++                                    "برای دسته‌بندی پروژه‌ها و کارها اولین تاپیک خود را اضافه کنید."
++                                },
+                                 fontSize = 11.sp,
+                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                             )
++                            if (hasActiveFilterOrQuery) {
++                                AppSecondaryButton(
++                                    text = "پاک کردن فیلترها",
++                                    icon = Icons.Default.Close,
++                                    onClick = {
++                                        searchQuery = ""
++                                        selectedFilter = "ALL"
++                                    }
++                                )
++                            } else {
++                                AppPrimaryButton(
++                                    text = "ایجاد تاپیک جدید",
++                                    icon = Icons.Default.Add,
++                                    onClick = onAddNewTopicClick
++                                )
++                            }
+                         }
+                     }
+                 }
+             } else {
+                 items(filteredTopics, key = { it.id }) { topic ->
+-                    val linkedTasks = tasks.filter { it.topicId == topic.id }
+-                    val doneCount = linkedTasks.count { it.completed || it.status == TaskStatus.COMPLETED }
+-                    val totalCount = linkedTasks.size
+-                    val progressPercent = if (totalCount > 0) ((doneCount.toFloat() / totalCount.toFloat()) * 100).toInt() else 0
++                    val stats = remember(topic.id, tasks) {
++                        TopicDashboardStats.compute(topic.id, tasks)
++                    }
+ 
+                     TopicCardItem(
+                         topic = topic,
+-                        missionsCount = totalCount,
+-                        progressPercent = progressPercent,
++                        missionsCount = stats.totalTasks,
++                        completedCount = stats.completedTasks,
++                        progressPercent = stats.progressPercent,
+                         onClick = { onOpenTopic(topic.id) }
+                     )
+                 }
+@@ -261,6 +331,7 @@ fun TopicsScreen(
+ private fun TopicCardItem(
+     topic: TopicItem,
+     missionsCount: Int,
++    completedCount: Int,
+     progressPercent: Int,
+     onClick: () -> Unit
+ ) {
+@@ -272,7 +343,7 @@ private fun TopicCardItem(
+             .clickable(onClick = onClick),
+         shape = RoundedCornerShape(20.dp),
+         backgroundColor = MaterialTheme.colorScheme.surface,
+-        borderColor = topicColor.copy(alpha = 0.35f)
++        borderColor = topicColor.copy(alpha = if (topic.isArchived) 0.18f else 0.35f)
+     ) {
+         Row(
+             modifier = Modifier
+@@ -302,30 +373,60 @@ private fun TopicCardItem(
+                     )
+                 }
+ 
+-                Column(modifier = Modifier.weight(1f)) {
++                Column(
++                    modifier = Modifier.weight(1f),
++                    verticalArrangement = Arrangement.spacedBy(3.dp)
++                ) {
++                    Row(
++                        verticalAlignment = Alignment.CenterVertically,
++                        horizontalArrangement = Arrangement.spacedBy(6.dp)
++                    ) {
++                        Text(
++                            text = topic.title,
++                            fontSize = 14.sp,
++                            fontWeight = FontWeight.Bold,
++                            color = MaterialTheme.colorScheme.onSurface,
++                            maxLines = 1,
++                            overflow = TextOverflow.Ellipsis,
++                            modifier = Modifier.weight(1f, fill = false)
++                        )
++                        if (topic.isArchived) {
++                            AppStatusBadge(
++                                text = "آرشیو",
++                                color = AmberWarning,
++                                fontSize = 9.sp
++                            )
++                        }
++                    }
++
++                    if (topic.description.isNotBlank()) {
++                        Text(
++                            text = topic.description,
++                            fontSize = 11.sp,
++                            color = MaterialTheme.colorScheme.onSurfaceVariant,
++                            maxLines = 1,
++                            overflow = TextOverflow.Ellipsis
++                        )
++                    }
++
+                     Text(
+-                        text = topic.title,
+-                        fontSize = 14.sp,
+-                        fontWeight = FontWeight.Bold,
+-                        color = MaterialTheme.colorScheme.onSurface,
++                        text = "${PersianUtils.formatPersianNumber(completedCount.toLong())} از ${PersianUtils.formatPersianNumber(missionsCount.toLong())} مأموریت • ${topic.tagOrCategory}",
++                        fontSize = 11.sp,
++                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                         maxLines = 1,
+                         overflow = TextOverflow.Ellipsis
+                     )
+-                    Spacer(modifier = Modifier.height(3.dp))
+-                    Text(
+-                        text = "${PersianUtils.formatPersianNumber(missionsCount.toLong())} مأموریت • ${PersianUtils.formatPersianNumber(progressPercent.toLong())}٪ تکمیل",
+-                        fontSize = 11.sp,
+-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+-                    )
+                 }
+             }
+ 
++            Spacer(modifier = Modifier.size(10.dp))
++
+             // Progress Ring
+             AppCircularProgressRing(
+                 progressPercent = progressPercent,
+                 size = 46.dp,
+                 strokeWidth = 4.5.dp,
+-                ringColor = topicColor
++                ringColor = if (topic.isArchived) MaterialTheme.colorScheme.onSurfaceVariant else topicColor
+             ) {
+                 Text(
+                     text = "${PersianUtils.formatPersianNumber(progressPercent.toLong())}٪",
+diff --git a/app/src/test/java/com/example/personallifeos/topics/TopicsFilterTest.kt b/app/src/test/java/com/example/personallifeos/topics/TopicsFilterTest.kt
+new file mode 100644
+index 0000000..a71dc4c
+--- /dev/null
++++ b/app/src/test/java/com/example/personallifeos/topics/TopicsFilterTest.kt
+@@ -0,0 +1,74 @@
++package com.example.personallifeos.topics
++
++import com.example.personallifeos.data.model.TaskCategory
++import com.example.personallifeos.data.model.TaskItem
++import com.example.personallifeos.data.model.TaskPriority
++import com.example.personallifeos.data.model.TaskStatus
++import com.example.personallifeos.data.model.TopicDashboardStats
++import com.example.personallifeos.data.model.TopicItem
++import com.example.personallifeos.ui.screens.filterAndSortTopics
++import org.junit.Assert.assertEquals
++import org.junit.Test
++
++class TopicsFilterTest {
++
++    private val activeHigh = TopicItem(
++        id = "t1",
++        title = "دانشگاه",
++        description = "پروژه و تمرین‌های ترم",
++        priority = TaskPriority.HIGH,
++        tagOrCategory = "تحصیل",
++        isActive = true,
++        isArchived = false
++    )
++    private val activeLow = TopicItem(
++        id = "t2",
++        title = "ورزش",
++        description = "برنامه دویدن",
++        priority = TaskPriority.LOW,
++        tagOrCategory = "سلامت",
++        isActive = true,
++        isArchived = false
++    )
++    private val archived = TopicItem(
++        id = "t3",
++        title = "پروژه قدیمی",
++        description = "بایگانی شده",
++        priority = TaskPriority.URGENT,
++        tagOrCategory = "کار",
++        isActive = false,
++        isArchived = true
++    )
++
++    @Test
++    fun activeFilterExcludesArchivedTopics() {
++        val result = filterAndSortTopics(listOf(archived, activeLow, activeHigh), "", "ACTIVE")
++        assertEquals(listOf("t1", "t2"), result.map { it.id })
++    }
++
++    @Test
++    fun allFilterPlacesActiveBeforeArchivedAndSortsByPriority() {
++        val result = filterAndSortTopics(listOf(archived, activeLow, activeHigh), "", "ALL")
++        assertEquals(listOf("t1", "t2", "t3"), result.map { it.id })
++    }
++
++    @Test
++    fun searchMatchesTitleDescriptionAndCategoryTag() {
++        assertEquals(listOf("t1"), filterAndSortTopics(listOf(activeHigh, activeLow, archived), "تحصیل", "ALL").map { it.id })
++        assertEquals(listOf("t2"), filterAndSortTopics(listOf(activeHigh, activeLow, archived), "دویدن", "ALL").map { it.id })
++        assertEquals(listOf("t3"), filterAndSortTopics(listOf(activeHigh, activeLow, archived), "قدیمی", "ARCHIVED").map { it.id })
++    }
++
++    @Test
++    fun topicProgressExcludesCancelledTasks() {
++        val tasks = listOf(
++            TaskItem("1", "انجام‌شده", TaskCategory.WORK, TaskPriority.MEDIUM, completed = true, dueDate = "۱۴۰۵/۰۹/۲۷", topicId = "t1", status = TaskStatus.COMPLETED),
++            TaskItem("2", "در حال انجام", TaskCategory.WORK, TaskPriority.MEDIUM, completed = false, dueDate = "۱۴۰۵/۰۹/۲۸", topicId = "t1", status = TaskStatus.IN_PROGRESS),
++            TaskItem("3", "لغو شده", TaskCategory.WORK, TaskPriority.LOW, completed = false, dueDate = "۱۴۰۵/۰۹/۲۹", topicId = "t1", status = TaskStatus.CANCELLED)
++        )
++        val stats = TopicDashboardStats.compute("t1", tasks)
++        assertEquals(2, stats.totalTasks)
++        assertEquals(1, stats.completedTasks)
++        assertEquals(50, stats.progressPercent)
++    }
++}
+-- 
+2.34.1
+

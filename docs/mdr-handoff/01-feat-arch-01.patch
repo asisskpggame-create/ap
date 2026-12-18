@@ -1,0 +1,562 @@
+From 44990746517e4a12018c028b447b6899acdaf609 Mon Sep 17 00:00:00 2001
+From: Personal Life OS AI Contributor <mmadghost71@gmail.com>
+Date: Fri, 18 Dec 2026 20:48:14 +0000
+Subject: [PATCH] docs(ARCH-01): add ADR-001, OpenAPI v1 draft, and threat
+ model
+
+---
+ .../ADR-001-backend-sync-data-taxonomy.md     |  88 ++++
+ docs/architecture/openapi-v1.yaml             | 403 ++++++++++++++++++
+ docs/architecture/threat-model.md             |  35 ++
+ 3 files changed, 526 insertions(+)
+ create mode 100644 docs/architecture/ADR-001-backend-sync-data-taxonomy.md
+ create mode 100644 docs/architecture/openapi-v1.yaml
+ create mode 100644 docs/architecture/threat-model.md
+
+diff --git a/docs/architecture/ADR-001-backend-sync-data-taxonomy.md b/docs/architecture/ADR-001-backend-sync-data-taxonomy.md
+new file mode 100644
+index 0000000..1c50aa5
+--- /dev/null
++++ b/docs/architecture/ADR-001-backend-sync-data-taxonomy.md
+@@ -0,0 +1,88 @@
++# ADR-001 — معماری Backend، همگام‌سازی انتخابی و طبقه‌بندی داده (ARCH-01)
++
++- **شناسه وظیفه:** `ARCH-01`
++- **وضعیت:** `PROPOSED` (نیازمند بررسی و تأیید مالک محصول)
++- **تاریخ:** `2026-12-18`
++- **خط مبنای واقعی کد:** `main @ f261b9a07a71f8ec1e20648b6ebd04e0db7531b5` (پس از ادغام PR #2 / `hotfix/v1.7.1-critical`)
++- **وضعیت بخش Finance:** `FROZEN` — هیچ داده مالی، پیامک بانکی، OTP یا پیکربندی بانکی در محدوده همگام‌سازی یا سرور قرار نمی‌گیرد.
++
++> این سند جایگزین `docs/mdr/PRODUCTION_ARCHITECTURE.md` نیست؛ بلکه پیش‌نویس اجرایی تصمیم‌های A01 تا A06 برای بازبینی مالک و پیش‌نیاز `SERVER-01`، `SEC-01`، `AUTH-01` و `SYNC-01` است.
++
++---
++
++## 1. تغییرات خط مبنا پس از `v1.7.1` (`f261b9a`)
++
++نسبت به snapshot اولیه `BASELINE.md` (`06c1b5f`):
++
++| حوزه | وضعیت جدید در `main@f261b9a` | ریسک/شکاف باقی‌مانده برای فاز بعدی |
++|---|---|---|
++| دیتابیس محلی | Room schema **v10** با حذف `fallbackToDestructiveMigration` و اضافه شدن مهاجرت 9→10 | `exportSchema = false` هنوز برقرار است؛ `GoalEntity`، `HabitLogEntity` و `SyncOutboxEntity` جدول مجزا ندارند (`DB-01`). |
++| رمزنگاری Vault | پیاده‌سازی `VaultCrypto` (Android Keystore AES-GCM) و الزام احراز هویت دستگاه | کلید دستگاه غیرقابل بازیابی است؛ در uninstall یا تعویض گوشی داده رمزنگاری‌شده از دست می‌رود مگر راهبرد backup امن طراحی شود (`SEC-01`). |
++| تقویم شمسی | افزوده‌شدن `JalaliDate.kt` و حذف تاریخ‌های ثابت | اعتبارسنجی سال کبیسه در `parse()` (`1404/12/30`)، محاسبه هفته واقعی شمسی و نگه‌داری وضعیت در چرخش صفحه در `CAL-01` تکمیل می‌شود. |
++| تنظیمات و داده‌های کمکی | افزوده‌شدن `LocalPreferences.kt` برای ذخیره محلی | بکاپ JSON هنوز جزئی است و بازیابی کامل (restore) تایید نشده است. |
++| Backend و Sync | همچنان هیچ پوشه `server/` عملیاتی یا جدول outbox در Room وجود ندارد | پیاده‌سازی `SERVER-01` / `AUTH-01` / `SYNC-01` نیازمند تأیید این ADR و قرارداد `openapi-v1.yaml` است. |
++
++---
++
++## 2. تصمیم‌های پیشنهادی (A01–A06)
++
++### A01 — معماری Backend، مالکیت و Region
++- **پیشنهاد:** یک **Modular Monolith** مبتنی بر Node.js LTS (TypeScript + Fastify) با **PostgreSQL** به‌عنوان منبع حقیقت مشترک و **Stateless HTTPS API**.
++- **تفکیک ماژول‌ها:** `auth`, `sync`, `entitlement`, `jobs` (worker جدا از API برای پردازش‌های طولانی و AI). Redis تا زمان اثبات نیاز با benchmark وارد stack نمی‌شود.
++- **اجتناب از پیچیدگی زودرس:** بدون microservice و بدون Kubernetes در فاز MVP/Pilot.
++- **وابسته به مالک:** انتخاب provider/region قابل دسترسی، محل نگهداری داده و بودجه ماهانه.
++
++### A02 — طبقه‌بندی داده و رضایت کاربر (Data Taxonomy & Consent)
++
++| دسته داده | محل ذخیره مجاز | مجاز برای Sync؟ | الزام امنیتی |
++|---|---|---|---|
++| `task`, `topic`, `goal`, `habit` | Room + اختیاری PostgreSQL | فقط **opt-in** با رضایت کاربر | Tenant isolation از توکن تأییدشده، بدون متن حساس در لاگ |
++| تنظیمات ظاهری غیرحساس | `LocalPreferences` | اختیاری | فقط کلیدهای allowlist |
++| `Finance`, `Expense`, `Debt`, `BankConfig`, SMS خام, OTP, `SmsProcessingHistory` | **فقط محلی (دستگاه)** | **ممنوع (FROZEN)** | خارج از allowlist سرور، outbox و telemetry |
++| `VaultNote` | **فقط محلی** با AES-GCM (Keystore) | **ممنوع** تا ADR رمزنگاری E2EE جدا | عدم ارسال plaintext به سرور یا AI |
++| `HealthLog`, فایل‌های صوتی | **فقط محلی** به‌صورت پیش‌فرض | **ممنوع** تا رضایت صریح و بررسی حریم خصوصی | بدون تله‌متری محتوا |
++| توکن جلسه و وضعیت اشتراک | Android Keystore / Encrypted storage | بله (Authoritative on server) | کوتاه‌عمر، rotation، قابل revoke |
++
++### A03 — پروتکل Sync، حل تعارض و Retention
++- **اصول:**
++  - **Local-first / Delta-only:** UI فقط از Room/Flow می‌خواند؛ هیچ‌وقت کل دیتابیس یا cache به سرور ارسال نمی‌شود.
++  - **Atomic Outbox:** هر mutation محلی مجاز و درج در `sync_outbox` داخل یک تراکنش Room انجام می‌شود.
++  - **Idempotency:** هر عملیات دارای `operationId` (UUIDv4) و `payloadHash` (SHA-256) تغییرناپذیر است. تکرار با hash یکسان همان نتیجه commit‌شده را برمی‌گرداند؛ تکرار با hash متفاوت پاسخ `409 Conflict` می‌دهد.
++  - **Commit-ordered Cursor:** سرور از `tenant_seq` صعودی (تخصیص سری در scope هر tenant) استفاده می‌کند، نه timestamp گوشی.
++  - **Conflict Policy:** بدون Last-Write-Wins کور. پاسخ `409` شامل `serverVersion` و `serverSnapshot` است تا کلاینت یا فقط فیلدهای مستقل را ادغام کند یا تعارض را به کاربر نشان دهد.
++  - **Retention:** Tombstone اولیه **90 روز**؛ حداکثر آفلاین پشتیبانی‌شده **60 روز**؛ پس از انقضای cursor، `/v1/sync/bootstrap` با حفظ outbox در انتظار اجرا می‌شود.
++  - **Retry Policy:** احترام به `Retry-After`، backoff نمایی با full jitter (سقف 15 دقیقه)، عدم حذف داده در خطاهای مکرر، نمایش وضعیت در UI پس از 24 ساعت خطا.
++
++### A04 — احراز هویت، اشتراک و توزیع
++- **Auth:** Access token کوتاه‌عمر (مثلاً 15 دقیقه) + Refresh token چرخشی (rotation + reuse detection). یک درخواست refresh هم‌زمان به ازای هر حساب.
++- **Tenant Binding:** شناسه `tenant_id` **فقط** از claims تأییدشده توکن استخراج می‌شود؛ هر فیلد `tenantId`/`userId` در بدنه درخواست نادیده گرفته یا رد می‌شود.
++- **Billing (`BILL-01`):** کاملاً مستقل از بخش `Finance` داخلی اپ؛ خرید/تمدید/لغو فقط از طریق تأیید server-side و webhook/receipt idempotent.
++- **Distribution:** کلید امضای انتشار فقط در secrets مدیریت‌شده مالک؛ هیچ کلید یا توکنی در Git قرار نمی‌گیرد.
++
++### A05 — SLO، بکاپ و امنیت عملیاتی (Provisional)
++- **اهداف موقت پایلوت (نیازمند تأیید با load test 2× پیک):**
++  - API غیر-AI: `p95 <= 500ms`, `p99 <= 1500ms`
++  - نرخ خطای 5xx: `<= 1%` (`429` جدا گزارش می‌شود)
++  - Sync پس از enqueue در foreground: `p95 < 60s`
++  - هدف بازیابی پس از تست واقعی restore: `RPO <= 15m`, `RTO <= 4h` (قبل از تست واقعی ادعا نشود).
++- **Backup سرور:** رمزنگاری‌شده در فضای off-site + PITR + تست restore دوره‌ای در محیط ایزوله.
++- **Observability:** RED metrics + DB pool wait + queue backlog + correlation ID غیرشخصی؛ بدون payload یا PII در لاگ‌ها.
++
++### A06 — سازگاری نسخه و مهاجرت Schema
++- **API Versioning:** تغییرات فقط additive در `/v1`؛ پشتیبانی هم‌زمان از کلاینت `N` و `N-1`.
++- **Client Schema:** ارسال `clientSchemaVersion` در هر درخواست sync؛ فیلدهای ناشناخته به‌صورت امن نادیده گرفته می‌شوند.
++- **Room Migrations:** فقط مهاجرت افزایشی و سری با یک writer در هر لحظه، همراه با `exportSchema = true` در `DB-01`.
++
++---
++
++## 3. جدول تصمیم‌ها و ابهام‌های باز (نیازمند تأیید مالک)
++
++| ID | موضوع | گزینه‌ها | اثر بر کارهای بعدی | وضعیت |
++|---|---|---|---|---|
++| `Q-01` | تعیین `Coordinator` رسمی پروژه | انتخاب یک نفر / یک عامل هماهنگ‌کننده | آزادسازی laneهای مشترک (`CORE-01`, `DB-01`) | `OPEN` |
++| `Q-02` | مدل درآمد و فروشگاه هدف | خرید یکباره / اشتراک / freemium؛ Play / بازار / مستقیم | قفل `BILL-01` و سیاست حریم خصوصی | `OPEN` |
++| `Q-03` | provider و region سرور | VPS پایلوت / Cloud Managed DB؛ region | قفل `SERVER-01` و `OPS-01` | `OPEN` |
++| `Q-04` | سطح sync پیش‌فرض برای `Task`/`Topic`/`Goal`/`Habit` | خاموش (opt-in صریح) / روشن پس از login | قفل `SYNC-01` و متن رضایت‌نامه | `OPEN` |
++| `Q-05` | بازیابی کلید/بکاپ `Vault` در تعویض گوشی | بدون بازیابی ابری / رمزنگاری با passphrase کاربر | قفل `SEC-01` | `OPEN` |
++| `Q-06` | SLO و بودجه ماهانه پایلوت | تایید سقف هزینه و RPO/RTO | قفل `OPS-01` و `PERF-01` | `OPEN` |
++| `Q-07` | سیاست پاک‌سازی آرتیفکت‌های قدیمی در مخزن public | حذف ZIP/logها از ردیابی Git یا نگهداری | قفل `RELEASE-01` و review امنیتی | `OPEN` |
+diff --git a/docs/architecture/openapi-v1.yaml b/docs/architecture/openapi-v1.yaml
+new file mode 100644
+index 0000000..ff35015
+--- /dev/null
++++ b/docs/architecture/openapi-v1.yaml
+@@ -0,0 +1,403 @@
++openapi: 3.1.0
++info:
++  title: Personal Life OS Sync API (Draft — ARCH-01)
++  version: 1.0.0-draft
++  description: |
++    پیش‌نویس قرارداد versioned برای همگام‌سازی انتخابی (Delta Sync) بین کلاینت Android/Web و سرور.
++    بخش Finance، پیامک‌های بانکی، OTP، VaultNote، HealthLog و Voice به‌صورت قطعی خارج از allowlist هستند.
++    تمام پاسخ‌های خصوصی باید با هدر `Cache-Control: private, no-store` ارسال شوند.
++servers:
++  - url: https://api.example.invalid/v1
++    description: Placeholder — آدرس واقعی پس از تصویب A01 توسط مالک تعیین می‌شود.
++
++tags:
++  - name: Health
++  - name: Auth
++  - name: Sync
++
++security:
++  - bearerAuth: []
++
++paths:
++  /health:
++    get:
++      tags: [Health]
++      security: []
++      summary: بررسی زنده بودن سرویس (بدون افشای اطلاعات داخلی)
++      responses:
++        '200':
++          description: سرویس در دسترس است
++          content:
++            application/json:
++              schema:
++                type: object
++                required: [status, apiVersion]
++                properties:
++                  status:
++                    type: string
++                    enum: [ok]
++                  apiVersion:
++                    type: string
++                    example: v1
++
++  /auth/refresh:
++    post:
++      tags: [Auth]
++      security: []
++      summary: چرخش refresh token و صدور access token کوتاه‌عمر
++      description: فقط یک درخواست refresh هم‌زمان به ازای هر account مجاز است. استفاده مجدد از refresh token قبلی موجب revoke شدن زنجیره جلسه می‌شود.
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema:
++              type: object
++              required: [refreshToken, deviceId]
++              properties:
++                refreshToken:
++                  type: string
++                  minLength: 32
++                deviceId:
++                  type: string
++                  format: uuid
++      responses:
++        '200':
++          description: توکن جدید صادر شد
++          headers:
++            Cache-Control:
++              schema:
++                type: string
++                example: private, no-store
++          content:
++            application/json:
++              schema:
++                type: object
++                required: [accessToken, refreshToken, expiresInSeconds]
++                properties:
++                  accessToken:
++                    type: string
++                  refreshToken:
++                    type: string
++                  expiresInSeconds:
++                    type: integer
++                    example: 900
++        '401':
++          description: توکن نامعتبر، منقضی یا قبلاً استفاده‌شده (reuse detected)
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/ErrorResponse'
++        '429':
++          $ref: '#/components/responses/RateLimited'
++
++  /sync/push:
++    post:
++      tags: [Sync]
++      summary: ارسال دسته‌ای از تغییرات (Delta Mutations) با idempotency تضمینی
++      description: |
++        حداکثر 50 عملیات یا 128 KiB (uncompressed) در هر درخواست.
++        فقط entityTypeهای غیرمالی در allowlist پذیرفته می‌شوند.
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema:
++              $ref: '#/components/schemas/SyncPushRequest'
++      responses:
++        '200':
++          description: نتیجه پردازش مستقل برای هر عملیات
++          headers:
++            Cache-Control:
++              schema:
++                type: string
++                example: private, no-store
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/SyncPushResponse'
++        '400':
++          description: درخواست نامعتبر یا entityType خارج از allowlist
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/ErrorResponse'
++        '401':
++          $ref: '#/components/responses/Unauthorized'
++        '413':
++          description: حجم درخواست بیش از 128 KiB یا تعداد عملیات بیش از 50 (کلاینت باید batch را تقسیم کند)
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/ErrorResponse'
++        '429':
++          $ref: '#/components/responses/RateLimited'
++
++  /sync/pull:
++    get:
++      tags: [Sync]
++      summary: دریافت تغییرات پس از cursor مشخص برای tenant تأییدشده
++      parameters:
++        - name: cursor
++          in: query
++          required: false
++          description: cursor مبهم (opaque) متعلق به همان tenant؛ در اولین دریافت خالی یا omitted باشد.
++          schema:
++            type: string
++        - name: limit
++          in: query
++          required: false
++          schema:
++            type: integer
++            minimum: 1
++            maximum: 200
++            default: 100
++      responses:
++        '200':
++          description: صفحه تغییرات پس از cursor (حداکثر 200 رکورد یا 256 KiB)
++          headers:
++            Cache-Control:
++              schema:
++                type: string
++                example: private, no-store
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/SyncPullResponse'
++        '401':
++          $ref: '#/components/responses/Unauthorized'
++        '410':
++          description: cursor منقضی یا نامعتبر (تجاوز از پنجره 90 روز tombstone) — کلاینت باید `/sync/bootstrap` اجرا کند و outbox در انتظار را حفظ نماید.
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/ErrorResponse'
++        '429':
++          $ref: '#/components/responses/RateLimited'
++
++  /sync/bootstrap:
++    get:
++      tags: [Sync]
++      summary: دریافت snapshot صفحه‌بندی‌شده و سازگار همراه با watermark
++      parameters:
++        - name: pageToken
++          in: query
++          required: false
++          schema:
++            type: string
++        - name: pageSize
++          in: query
++          required: false
++          schema:
++            type: integer
++            minimum: 1
++            maximum: 200
++            default: 100
++      responses:
++        '200':
++          description: صفحه snapshot و cursor شروع delta
++          headers:
++            Cache-Control:
++              schema:
++                type: string
++                example: private, no-store
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/SyncBootstrapResponse'
++        '401':
++          $ref: '#/components/responses/Unauthorized'
++        '429':
++          $ref: '#/components/responses/RateLimited'
++
++components:
++  securitySchemes:
++    bearerAuth:
++      type: http
++      scheme: bearer
++      bearerFormat: JWT
++
++  responses:
++    Unauthorized:
++      description: احراز هویت نامعتبر یا توکن منقضی
++      content:
++        application/json:
++          schema:
++            $ref: '#/components/schemas/ErrorResponse'
++    RateLimited:
++      description: سقف درخواست عبور کرده است؛ کلاینت باید Retry-After را رعایت کند.
++      headers:
++        Retry-After:
++          schema:
++            type: integer
++            description: مدت انتظار به ثانیه
++      content:
++        application/json:
++          schema:
++            $ref: '#/components/schemas/ErrorResponse'
++
++  schemas:
++    AllowedEntityType:
++      type: string
++      description: Allowlist صریح — داده‌های مالی، بانکی، SMS، OTP، Vault، Health و Voice عمداً مجاز نیستند.
++      enum:
++        - task
++        - topic
++        - goal
++        - habit
++        - habit_log
++        - preference
++
++    SyncOperation:
++      type: object
++      required:
++        - operationId
++        - entityType
++        - entityId
++        - op
++        - baseVersion
++        - payloadHash
++        - clientSchemaVersion
++      properties:
++        operationId:
++          type: string
++          format: uuid
++        entityType:
++          $ref: '#/components/schemas/AllowedEntityType'
++        entityId:
++          type: string
++          format: uuid
++        op:
++          type: string
++          enum: [upsert, delete]
++        baseVersion:
++          type: integer
++          minimum: 0
++        payloadHash:
++          type: string
++          description: SHA-256 hex digest of canonical payload (immutable across retries)
++          pattern: '^[a-f0-9]{64}$'
++        clientSchemaVersion:
++          type: integer
++          minimum: 1
++        payload:
++          type: object
++          additionalProperties: true
++          description: برای op=delete می‌تواند خالی یا null باشد.
++
++    SyncPushRequest:
++      type: object
++      required: [clientId, operations]
++      properties:
++        clientId:
++          type: string
++          format: uuid
++        operations:
++          type: array
++          minItems: 1
++          maxItems: 50
++          items:
++            $ref: '#/components/schemas/SyncOperation'
++
++    SyncOperationResult:
++      type: object
++      required: [operationId, status]
++      properties:
++        operationId:
++          type: string
++          format: uuid
++        status:
++          type: string
++          enum: [ACK, DUPLICATE, CONFLICT, REJECT]
++        serverVersion:
++          type: integer
++          minimum: 1
++        serverSeq:
++          type: integer
++          minimum: 1
++        errorCode:
++          type: string
++          nullable: true
++        serverSnapshot:
++          type: object
++          nullable: true
++          additionalProperties: true
++          description: در حالت CONFLICT برای ادغام آگاهانه یا انتخاب کاربر برگردانده می‌شود.
++
++    SyncPushResponse:
++      type: object
++      required: [results, serverTimeUtc]
++      properties:
++        results:
++          type: array
++          items:
++            $ref: '#/components/schemas/SyncOperationResult'
++        serverTimeUtc:
++          type: string
++          format: date-time
++
++    SyncChangeRecord:
++      type: object
++      required: [serverSeq, entityType, entityId, version, deleted, updatedAtUtc]
++      properties:
++        serverSeq:
++          type: integer
++          minimum: 1
++        entityType:
++          $ref: '#/components/schemas/AllowedEntityType'
++        entityId:
++          type: string
++          format: uuid
++        version:
++          type: integer
++          minimum: 1
++        deleted:
++          type: boolean
++        updatedAtUtc:
++          type: string
++          format: date-time
++        payload:
++          type: object
++          nullable: true
++          additionalProperties: true
++
++    SyncPullResponse:
++      type: object
++      required: [changes, nextCursor, hasMore]
++      properties:
++        changes:
++          type: array
++          maxItems: 200
++          items:
++            $ref: '#/components/schemas/SyncChangeRecord'
++        nextCursor:
++          type: string
++        hasMore:
++          type: boolean
++
++    SyncBootstrapResponse:
++      type: object
++      required: [items, watermarkCursor, hasMore]
++      properties:
++        items:
++          type: array
++          maxItems: 200
++          items:
++            $ref: '#/components/schemas/SyncChangeRecord'
++        watermarkCursor:
++          type: string
++        nextPageToken:
++          type: string
++          nullable: true
++        hasMore:
++          type: boolean
++
++    ErrorResponse:
++      type: object
++      required: [code, message, correlationId]
++      properties:
++        code:
++          type: string
++        message:
++          type: string
++        correlationId:
++          type: string
+diff --git a/docs/architecture/threat-model.md b/docs/architecture/threat-model.md
+new file mode 100644
+index 0000000..24337b6
+--- /dev/null
++++ b/docs/architecture/threat-model.md
+@@ -0,0 +1,35 @@
++# Threat Model — Personal Life OS (`ARCH-01`)
++
++- **مرجع استاندارد:** OWASP MASVS (STORAGE / CRYPTO / AUTH / NETWORK / PRIVACY)
++- **وضعیت:** `DRAFT` برای بازبینی امنیتی پیش از `SEC-01`، `SERVER-01`، `AUTH-01` و `SYNC-01`
++- **خط مبنا:** `main @ f261b9a` (پس از ادغام `v1.7.1`)
++
++## 1. دارایی‌های حساس و مرز اعتماد (Trust Boundaries)
++
++| دارایی | محل فعلی | سطح حساسیت | قانون مرز اعتماد |
++|---|---|---|---|
++| داده‌های مالی (`Expense`, `Debt`, `BankConfig`, SMS بانکی، OTP) | محلی در Room | بسیار بالا | **FROZEN** — هرگز نباید از دستگاه خارج یا به سرور/AI ارسال شود. |
++| یادداشت‌های `VaultNote` | محلی با `VaultCrypto` (Keystore AES-GCM) | بسیار بالا | نیازمند احراز هویت دستگاه؛ عدم ذخیره plaintext در لاگ/بکاپ. |
++| تاریخچه سلامت و فایل‌های صوتی | محلی | بالا | ارسال به سرور بدون رضایت صریح و ADR جدا ممنوع. |
++| `Task`, `Topic`, `Goal`, `Habit` | محلی (در آینده opt-in sync) | متوسط | جداسازی قطعی tenant در سرور (`tenant_id` فقط از توکن تأییدشده). |
++| کلیدهای امضا و توکن‌ها | Actions Secrets / Keystore | بحرانی | ممنوعیت قطعی قرار گرفتن در Git، PR، Markdown یا لاگ. |
++
++## 2. تهدیدهای کلیدی و کنترل‌های طراحی
++
++| ID | تهدید | شدت | کنترل طراحی پیشنهادی | تست تأیید مورد نیاز |
++|---|---|---|---|---|
++| `T-01` | **سرقت دستگاه / دسترسی فیزیکی** | بالا | رمزنگاری `VaultNote` با Android Keystore AES-GCM + الزام قفل دستگاه (موجود از v1.7.1)؛ پاک‌سازی cache RAM در logout؛ ممنوعیت ذخیره توکن plaintext. | تست instrumentation قفل/بازگشایی vault و عدم وجود plaintext در فایل DB. |
++| `T-02` | **نشت بین کاربران (Cross-tenant leakage)** | بحرانی | استخراج `tenant_id` فقط از JWT تأییدشده؛ فیلتر اجباری `tenant_id` در تمام کوئری‌های DB و cursorهای opaque؛ هدر `Cache-Control: private, no-store`. | تست دو کاربر هم‌زمان با جعل `entityId`/`cursor`/`operationId`. |
++| `T-03` | **کلاینت مخرب / Replay و تغییر payload** | بالا | `unique(tenant_id, operation_id)` + مقایسه `payloadHash` (SHA-256)؛ رد hash متفاوت با `409`؛ اعتبارسنجی schema و allowlist `entityType`؛ محدودیت سایز قبل و بعد از decompress. | تست replay ثابت (idempotent) و replay تغییریافته (`409`) و payload خارج از allowlist (`400`). |
++| `T-04` | **خروج ناخواسته داده Finance/SMS/OTP** | بحرانی | Allowlist بسته در `openapi-v1.yaml`؛ مسدودسازی ساختاری در serializer کلاینت و schema سرور؛ حذف PII از correlation/log/metrics. | تست قرارداد که ارسال `expense`/`sms`/`vault` را صریحاً رد می‌کند. |
++| `T-05` | **سوءاستفاده از Refresh Token** | بالا | Access token کوتاه‌عمر (15m)، rotation در هر refresh، تشخیص reuse و revoke کل خانواده جلسه. | تست reuse توکن قبلی → `401` و باطل‌شدن جلسه. |
++| `T-06` | **حمله DoS / Retry Storm** | متوسط | Rate limit برحسب tenant/device/IP، سقف 50 op / 128 KiB در push، پاسخ `429` با `Retry-After`، exponential backoff با full jitter در کلاینت. | آزمون بار با `2×` پیک فرضی و شبیه‌سازی قطع/وصل گروهی. |
++| `T-07` | **خطای مهاجرت دیتابیس و از دست رفتن داده** | بحرانی | حذف `fallbackToDestructiveMigration` (انجام‌شده در v1.7.1)، فعال‌سازی `exportSchema = true` و تست زنجیره کامل مهاجرت با داده مصنوعی (`DB-01`). | تست upgrade از تمام نسخه‌های پشتیبانی‌شده تا جدیدترین نسخه بدون کاهش رکورد. |
++| `T-08` | **نشت کلید یا زنجیره تأمین (Supply Chain)** | بحرانی | عدم نگهداری keystore/secret در Git، کنترل دقیق artifact signature (Fingerprint check در CI)، بازبینی مجوز دارایی‌ها و dependency scan قبل از انتشار. | بررسی CI روی PR بدون مجوز release و بررسی امضای artifact انتشار. |
++| `T-09` | **نشت داده در Backup و Log** | بالا | ممنوعیت رمز پیش‌فرض ضعیف در backup (اصلاح‌شده در v1.7.1)، نسخه بندی قالب رمزنگاری، redaction خودکار در لاگ و crash report. | تست grep/inspection روی لاگ‌های مصنوعی و بازبینی فایل export. |
++
++## 3. گیت‌های بازدارنده (No-Go Conditions)
++تا رفع یا تأیید موارد زیر، **فعال‌سازی Sync ابری یا انتشار تجاری مجاز نیست**:
++1. هیچ مورد `Critical`/`High` باز در تست‌های `T-02`، `T-03`، `T-04`، `T-07` یا `T-08`.
++2. اثبات تست restore بکاپ سرور و تایید سیاست حفظ/حذف داده کاربر (Data Deletion & Retention).
++3. تأیید کتبی مالک برای متن حریم خصوصی و بازار هدف (`Q-02` تا `Q-05` در `ADR-001`).
+-- 
+2.34.1
+

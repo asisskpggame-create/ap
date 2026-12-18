@@ -1,0 +1,403 @@
+openapi: 3.1.0
+info:
+  title: Personal Life OS Sync API (Draft — ARCH-01)
+  version: 1.0.0-draft
+  description: |
+    پیش‌نویس قرارداد versioned برای همگام‌سازی انتخابی (Delta Sync) بین کلاینت Android/Web و سرور.
+    بخش Finance، پیامک‌های بانکی، OTP، VaultNote، HealthLog و Voice به‌صورت قطعی خارج از allowlist هستند.
+    تمام پاسخ‌های خصوصی باید با هدر `Cache-Control: private, no-store` ارسال شوند.
+servers:
+  - url: https://api.example.invalid/v1
+    description: Placeholder — آدرس واقعی پس از تصویب A01 توسط مالک تعیین می‌شود.
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Sync
+
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      security: []
+      summary: بررسی زنده بودن سرویس (بدون افشای اطلاعات داخلی)
+      responses:
+        '200':
+          description: سرویس در دسترس است
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, apiVersion]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  apiVersion:
+                    type: string
+                    example: v1
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: چرخش refresh token و صدور access token کوتاه‌عمر
+      description: فقط یک درخواست refresh هم‌زمان به ازای هر account مجاز است. استفاده مجدد از refresh token قبلی موجب revoke شدن زنجیره جلسه می‌شود.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken, deviceId]
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 32
+                deviceId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: توکن جدید صادر شد
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, refreshToken, expiresInSeconds]
+                properties:
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+                  expiresInSeconds:
+                    type: integer
+                    example: 900
+        '401':
+          description: توکن نامعتبر، منقضی یا قبلاً استفاده‌شده (reuse detected)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /sync/push:
+    post:
+      tags: [Sync]
+      summary: ارسال دسته‌ای از تغییرات (Delta Mutations) با idempotency تضمینی
+      description: |
+        حداکثر 50 عملیات یا 128 KiB (uncompressed) در هر درخواست.
+        فقط entityTypeهای غیرمالی در allowlist پذیرفته می‌شوند.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncPushRequest'
+      responses:
+        '200':
+          description: نتیجه پردازش مستقل برای هر عملیات
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncPushResponse'
+        '400':
+          description: درخواست نامعتبر یا entityType خارج از allowlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: حجم درخواست بیش از 128 KiB یا تعداد عملیات بیش از 50 (کلاینت باید batch را تقسیم کند)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /sync/pull:
+    get:
+      tags: [Sync]
+      summary: دریافت تغییرات پس از cursor مشخص برای tenant تأییدشده
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: cursor مبهم (opaque) متعلق به همان tenant؛ در اولین دریافت خالی یا omitted باشد.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+      responses:
+        '200':
+          description: صفحه تغییرات پس از cursor (حداکثر 200 رکورد یا 256 KiB)
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncPullResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '410':
+          description: cursor منقضی یا نامعتبر (تجاوز از پنجره 90 روز tombstone) — کلاینت باید `/sync/bootstrap` اجرا کند و outbox در انتظار را حفظ نماید.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /sync/bootstrap:
+    get:
+      tags: [Sync]
+      summary: دریافت snapshot صفحه‌بندی‌شده و سازگار همراه با watermark
+      parameters:
+        - name: pageToken
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+      responses:
+        '200':
+          description: صفحه snapshot و cursor شروع delta
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncBootstrapResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: احراز هویت نامعتبر یا توکن منقضی
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: سقف درخواست عبور کرده است؛ کلاینت باید Retry-After را رعایت کند.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            description: مدت انتظار به ثانیه
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    AllowedEntityType:
+      type: string
+      description: Allowlist صریح — داده‌های مالی، بانکی، SMS، OTP، Vault، Health و Voice عمداً مجاز نیستند.
+      enum:
+        - task
+        - topic
+        - goal
+        - habit
+        - habit_log
+        - preference
+
+    SyncOperation:
+      type: object
+      required:
+        - operationId
+        - entityType
+        - entityId
+        - op
+        - baseVersion
+        - payloadHash
+        - clientSchemaVersion
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        entityType:
+          $ref: '#/components/schemas/AllowedEntityType'
+        entityId:
+          type: string
+          format: uuid
+        op:
+          type: string
+          enum: [upsert, delete]
+        baseVersion:
+          type: integer
+          minimum: 0
+        payloadHash:
+          type: string
+          description: SHA-256 hex digest of canonical payload (immutable across retries)
+          pattern: '^[a-f0-9]{64}$'
+        clientSchemaVersion:
+          type: integer
+          minimum: 1
+        payload:
+          type: object
+          additionalProperties: true
+          description: برای op=delete می‌تواند خالی یا null باشد.
+
+    SyncPushRequest:
+      type: object
+      required: [clientId, operations]
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        operations:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/SyncOperation'
+
+    SyncOperationResult:
+      type: object
+      required: [operationId, status]
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [ACK, DUPLICATE, CONFLICT, REJECT]
+        serverVersion:
+          type: integer
+          minimum: 1
+        serverSeq:
+          type: integer
+          minimum: 1
+        errorCode:
+          type: string
+          nullable: true
+        serverSnapshot:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: در حالت CONFLICT برای ادغام آگاهانه یا انتخاب کاربر برگردانده می‌شود.
+
+    SyncPushResponse:
+      type: object
+      required: [results, serverTimeUtc]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncOperationResult'
+        serverTimeUtc:
+          type: string
+          format: date-time
+
+    SyncChangeRecord:
+      type: object
+      required: [serverSeq, entityType, entityId, version, deleted, updatedAtUtc]
+      properties:
+        serverSeq:
+          type: integer
+          minimum: 1
+        entityType:
+          $ref: '#/components/schemas/AllowedEntityType'
+        entityId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        deleted:
+          type: boolean
+        updatedAtUtc:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    SyncPullResponse:
+      type: object
+      required: [changes, nextCursor, hasMore]
+      properties:
+        changes:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/SyncChangeRecord'
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+
+    SyncBootstrapResponse:
+      type: object
+      required: [items, watermarkCursor, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/SyncChangeRecord'
+        watermarkCursor:
+          type: string
+        nextPageToken:
+          type: string
+          nullable: true
+        hasMore:
+          type: boolean
+
+    ErrorResponse:
+      type: object
+      required: [code, message, correlationId]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        correlationId:
+          type: string

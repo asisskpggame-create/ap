@@ -1,14 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { 
   HeartPulse, 
-  Moon, 
   Droplets, 
+  Moon, 
+  Activity, 
   Flame, 
   Plus, 
-  Activity,
-  CheckCircle2
+  Minus, 
+  Smile, 
+  TrendingUp, 
+  Clock 
 } from 'lucide-react';
 import { HealthLog } from '../types';
+import { toPersianDigits } from '../utils/dualCalendarUtils';
 
 interface HealthScreenProps {
   healthLog: HealthLog;
@@ -17,151 +21,166 @@ interface HealthScreenProps {
 
 export const HealthScreen: React.FC<HealthScreenProps> = ({
   healthLog,
-  onUpdateHealth
+  onUpdateHealth,
 }) => {
-  const [waterCount, setWaterCount] = useState(healthLog.waterGlasses);
-  const [sleepHours, setSleepHours] = useState(healthLog.sleepHours);
-  const [exerciseMins, setExerciseMins] = useState(healthLog.exerciseMinutes);
-
-  const handleAddWater = () => {
-    const next = waterCount + 1;
-    setWaterCount(next);
-    onUpdateHealth({ waterGlasses: next });
+  const handleWaterChange = (delta: number) => {
+    const newVal = Math.max(0, (healthLog.waterGlasses || 0) + delta);
+    onUpdateHealth({ waterGlasses: newVal });
   };
 
-  const handleMinusWater = () => {
-    if (waterCount > 0) {
-      const next = waterCount - 1;
-      setWaterCount(next);
-      onUpdateHealth({ waterGlasses: next });
-    }
+  const handleSleepChange = (delta: number) => {
+    const newVal = Math.max(0, Math.min(16, (healthLog.sleepHours || 0) + delta));
+    onUpdateHealth({ sleepHours: newVal });
   };
+
+  const handleExerciseChange = (delta: number) => {
+    const newVal = Math.max(0, (healthLog.exerciseMinutes || 0) + delta);
+    const calories = Math.round(newVal * 8.5);
+    onUpdateHealth({ exerciseMinutes: newVal, caloriesBurned: calories });
+  };
+
+  const waterPercentage = Math.min(100, Math.round(((healthLog.waterGlasses || 0) / 8) * 100));
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6 font-['Vazirmatn',sans-serif]">
+      {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-slate-100">سلامت، خواب و تندرستی</h2>
-        <p className="text-xs text-slate-400">پایش خواب شبانه، میزان مصرف آب، ورزش و کالری مصرفی روزانه</p>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-100 flex items-center gap-2">
+          <HeartPulse className="w-6 h-6 text-rose-400" />
+          <span>پایش سلامت روزانه و سبک زندگی</span>
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-400">پیگیری نوشیدن آب، ساعات خواب شبانه و فعالیت بدنی</p>
       </div>
 
-      {/* Top Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Sleep Card */}
-        <div className="glass-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400">خواب شبانه</span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-              <Moon className="w-4 h-4" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Water Intake Card */}
+        <div className="glass-card rounded-2xl p-6 border border-cyan-500/20 relative overflow-hidden flex flex-col justify-between">
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
+                  <Droplets className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-100 text-sm">نوشیدن آب</h3>
+                  <p className="text-[11px] text-cyan-400">هدف روزانه: ۸ لیوان</p>
+                </div>
+              </div>
+              <span className="text-xs font-mono font-bold text-cyan-300">
+                {toPersianDigits(waterPercentage)}%
+              </span>
+            </div>
+
+            <div className="text-center my-6">
+              <p className="text-4xl font-extrabold text-cyan-400 font-mono">
+                {toPersianDigits(healthLog.waterGlasses || 0)}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">لیوان آب مصرف شده امروز</p>
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-100">{healthLog.sleepHours} ساعت</div>
-          <p className="text-xs text-indigo-400">کیفیت: {healthLog.sleepQuality}</p>
+
+          <div className="relative z-10 flex items-center justify-center gap-4 pt-4 border-t border-slate-800">
+            <button
+              onClick={() => handleWaterChange(-1)}
+              className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold text-lg transition-all"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleWaterChange(1)}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-medium text-xs flex items-center gap-2 shadow-lg shadow-cyan-500/20 hover:from-cyan-400 hover:to-blue-500 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>یک لیوان نوشیدم</span>
+            </button>
+          </div>
         </div>
 
-        {/* Water Hydration Card */}
-        <div className="glass-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400">آب مصرفی روزانه</span>
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
-              <Droplets className="w-4 h-4" />
+        {/* Sleep Tracking Card */}
+        <div className="glass-card rounded-2xl p-6 border border-indigo-500/20 relative overflow-hidden flex flex-col justify-between">
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                  <Moon className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-100 text-sm">خواب و استراحت</h3>
+                  <p className="text-[11px] text-indigo-400">کیفیت: {
+                    healthLog.sleepQuality === 'excellent' ? 'عالی' :
+                    healthLog.sleepQuality === 'good' ? 'خوب' :
+                    healthLog.sleepQuality === 'fair' ? 'متوسط' : 'ناکافی'
+                  }</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="text-center my-6">
+              <p className="text-4xl font-extrabold text-indigo-400 font-mono">
+                {toPersianDigits(healthLog.sleepHours || 0)}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">ساعت خواب ثبت شده</p>
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-100">{waterCount} لیوان</div>
-          <p className="text-xs text-cyan-400">هدف: ۸ لیوان در روز</p>
+
+          <div className="relative z-10 flex items-center justify-center gap-3 pt-4 border-t border-slate-800">
+            <button
+              onClick={() => handleSleepChange(-0.5)}
+              className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold transition-all"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <span className="text-xs text-slate-400 font-mono">گام ۰.۵ ساعت</span>
+            <button
+              onClick={() => handleSleepChange(0.5)}
+              className="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center font-bold transition-all shadow-lg shadow-indigo-600/20"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Exercise Card */}
-        <div className="glass-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400">ورزش و تحرک</span>
-            <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center">
-              <Activity className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-100">{healthLog.exerciseMinutes} دقیقه</div>
-          <p className="text-xs text-rose-400">{healthLog.exerciseType}</p>
-        </div>
-
-        {/* Calories Card */}
-        <div className="glass-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400">کالری سوزانده شده</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
-              <Flame className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-100">{healthLog.caloriesBurned} کیلوکالری</div>
-          <p className="text-xs text-amber-400">عملکرد عالی</p>
-        </div>
-      </div>
-
-      {/* Interactive Water & Sleep Controls */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Water Tracker Module */}
-        <div className="glass-card rounded-2xl p-6 space-y-4">
-          <div className="flex items-center space-x-2 space-x-reverse text-cyan-400">
-            <Droplets className="w-5 h-5" />
-            <h3 className="font-bold text-slate-100 text-base">مدیریت مصرف آب</h3>
-          </div>
-          <p className="text-xs text-slate-400">با هر لیوان آب مصرفی، دکمه زیر را لمس کنید تا هیدراته بمانید.</p>
-          
-          <div className="flex items-center justify-between bg-slate-900/80 p-4 rounded-xl border border-slate-800">
-            <div>
-              <span className="text-sm font-bold text-slate-200">تعداد لیوان آب امروز</span>
-              <p className="text-2xl font-bold text-cyan-400 mt-1">{waterCount} لیوان</p>
-            </div>
-            <div className="flex items-center space-x-2 space-x-reverse">
-              <button
-                onClick={handleMinusWater}
-                className="w-10 h-10 rounded-xl bg-slate-800 text-slate-300 font-bold hover:bg-slate-700 transition"
-              >
-                -
-              </button>
-              <button
-                onClick={handleAddWater}
-                className="w-10 h-10 rounded-xl bg-cyan-500 text-slate-950 font-bold hover:bg-cyan-400 transition shadow-lg shadow-cyan-500/20"
-              >
-                +
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Sleep Log Settings */}
-        <div className="glass-card rounded-2xl p-6 space-y-4">
-          <div className="flex items-center space-x-2 space-x-reverse text-indigo-400">
-            <Moon className="w-5 h-5" />
-            <h3 className="font-bold text-slate-100 text-base">ثبت و ویرایش ساعات خواب</h3>
-          </div>
-          
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">مدت زمان خواب (ساعت)</label>
-              <input 
-                type="number"
-                value={sleepHours}
-                onChange={e => {
-                  const val = parseFloat(e.target.value) || 0;
-                  setSleepHours(val);
-                  onUpdateHealth({ sleepHours: val });
-                }}
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
-              />
+        <div className="glass-card rounded-2xl p-6 border border-emerald-500/20 relative overflow-hidden flex flex-col justify-between">
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                  <Activity className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-100 text-sm">فعالیت و ورزش</h3>
+                  <p className="text-[11px] text-emerald-400">{healthLog.exerciseType || 'هوازی'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 text-amber-400 text-xs">
+                <Flame className="w-4 h-4 fill-amber-400" />
+                <span className="font-mono font-bold">{toPersianDigits(healthLog.caloriesBurned || 0)} کالری</span>
+              </div>
             </div>
 
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">کیفیت خواب</label>
-              <select
-                value={healthLog.sleepQuality}
-                onChange={e => onUpdateHealth({ sleepQuality: e.target.value as any })}
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
-              >
-                <option value="poor">نیاز به بهبود (Poor)</option>
-                <option value="fair">متوسط (Fair)</option>
-                <option value="good">خوب (Good)</option>
-                <option value="excellent">عالی و عمیق (Excellent)</option>
-              </select>
+            <div className="text-center my-6">
+              <p className="text-4xl font-extrabold text-emerald-400 font-mono">
+                {toPersianDigits(healthLog.exerciseMinutes || 0)}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">دقیقه ورزش امروز</p>
             </div>
+          </div>
+
+          <div className="relative z-10 flex items-center justify-center gap-3 pt-4 border-t border-slate-800">
+            <button
+              onClick={() => handleExerciseChange(-15)}
+              className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold transition-all"
+            >
+              -۱۵
+            </button>
+            <button
+              onClick={() => handleExerciseChange(15)}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-medium text-xs flex items-center gap-2 shadow-lg shadow-emerald-500/20 hover:from-emerald-400 hover:to-teal-500 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+۱۵ دقیقه ورزش</span>
+            </button>
           </div>
         </div>
       </div>

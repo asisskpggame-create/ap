@@ -1,5 +1,14 @@
 import React from 'react';
-import { Settings as SettingsIcon, Download, Upload, Shield, Info, Database } from 'lucide-react';
+import { 
+  Settings as SettingsIcon, 
+  Download, 
+  RotateCcw, 
+  ShieldCheck, 
+  Smartphone, 
+  Globe, 
+  Sparkles,
+  Info
+} from 'lucide-react';
 
 interface SettingsScreenProps {
   onExportData: () => void;
@@ -8,74 +17,87 @@ interface SettingsScreenProps {
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onExportData,
-  onResetData
+  onResetData,
 }) => {
   return (
-    <div className="max-w-3xl mx-auto space-y-6 animate-fadeIn">
+    <div className="space-y-6 max-w-4xl font-['Vazirmatn',sans-serif]">
+      {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-slate-100 flex items-center space-x-2 space-x-reverse">
-          <SettingsIcon className="w-7 h-7 text-cyan-400" />
-          <span>تنظیمات و پشتیبان‌گیری</span>
-        </h2>
-        <p className="text-xs text-slate-400">مدیریت داده‌ها، نسخه پشتیبان، امنیت و اطلاعات اپلیکیشن Personal Life OS</p>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-100 flex items-center gap-2">
+          <SettingsIcon className="w-6 h-6 text-cyan-400" />
+          <span>تنظیمات و مدیریت داده‌ها</span>
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-400">مدیریت فایل پشتیبان، حریم خصوصی و مشخصات سیستم عامل</p>
       </div>
 
-      <div className="space-y-4">
-        {/* Data Management Card */}
-        <div className="glass-card rounded-2xl p-6 space-y-4">
-          <h3 className="font-bold text-slate-100 text-base flex items-center space-x-2 space-x-reverse">
-            <Database className="w-5 h-5 text-cyan-400" />
-            <span>مدیریت داده‌ها و فضای ذخیره‌سازی محلی</span>
-          </h3>
-          <p className="text-xs text-slate-400">می‌توانید تمام اطلاعات وظایف، هزینه‌ها، عادت‌ها و یادداشت‌های خود را پشتیبان‌گیری کنید یا بازنشانی نمایید.</p>
+      {/* Backup & Data Section */}
+      <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+        <h2 className="text-base font-bold text-slate-200 flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-emerald-400" />
+          <span>حریم خصوصی و داده‌های محلی</span>
+        </h2>
+        <p className="text-xs text-slate-400 leading-relaxed">
+          تمام داده‌های شما اعم از موضوعات (Topics)، وظایف، عادات، پیامک‌های بانکی تحلیل‌شده و شاخص‌های سلامت به صورت کاملاً محلی در مرورگر شما رمزنگاری و نگهداری می‌شوند و هیچ اطلاعات خصوصی به سرورهای بیرونی فرستاده نمی‌شود.
+        </p>
 
-          <div className="flex flex-wrap gap-4 pt-2">
-            <button
-              onClick={onExportData}
-              className="flex items-center space-x-2 space-x-reverse px-5 py-3 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 text-sm font-semibold hover:bg-cyan-500/30 transition"
-            >
-              <Download className="w-4 h-4" />
-              <span>خروجی گرفتن از اطلاعات (JSON)</span>
-            </button>
-            <button
-              onClick={() => {
-                if (confirm('آیا از بازنشانی اطلاعات به حالت اولیه اطمینان دارید؟')) {
-                  onResetData();
-                }
-              }}
-              className="px-5 py-3 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 text-sm font-semibold hover:bg-rose-500/20 transition"
-            >
-              بازنشانی کارخانه (Reset Data)
-            </button>
-          </div>
+        <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <a
+            href="/Personal-Life-OS-v1.5.0R-Source.zip"
+            download="Personal-Life-OS-v1.5.0R-Source.zip"
+            className="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer text-center no-underline"
+          >
+            <Download className="w-4 h-4" />
+            <span>دانلود سورس‌کد کامل پروژه (فایل ZIP نسخه ۱.۵.۰R)</span>
+          </a>
+
+          <button
+            onClick={onExportData}
+            className="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>پشتیبان داده‌ها (JSON Backup)</span>
+          </button>
+
+          <button
+            onClick={() => {
+              if (window.confirm('آیا از ریست کامل داده‌ها و بازگشت به تنظیمات کارخانه اطمینان دارید؟')) {
+                onResetData();
+              }
+            }}
+            className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-rose-950/40 text-slate-300 hover:text-rose-400 border border-slate-700 hover:border-rose-500/30 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>بازنشانی به داده‌های اولیه</span>
+          </button>
         </div>
+      </div>
 
-        {/* Security & Sync Card */}
-        <div className="glass-card rounded-2xl p-6 space-y-4">
-          <h3 className="font-bold text-slate-100 text-base flex items-center space-x-2 space-x-reverse">
-            <Shield className="w-5 h-5 text-emerald-400" />
-            <span>امنیت و رمزنگاری</span>
-          </h3>
-          <p className="text-xs text-slate-400">
-            تمامی اطلاعات مالی، یادداشت‌های صندوق امن و داده‌های سلامت شما با استانداردهای امنیتی مدرن در مرورگر محافظت می‌شوند.
-          </p>
-          <div className="p-3.5 bg-slate-900/80 rounded-xl border border-slate-800 text-xs text-slate-300 flex items-center justify-between">
-            <span>وضعیت اتصال به فایِربیس / ابر</span>
-            <span className="text-emerald-400 font-bold">● فعال و امن</span>
+      {/* App Information Card */}
+      <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+        <h2 className="text-base font-bold text-slate-200 flex items-center gap-2">
+          <Info className="w-5 h-5 text-cyan-400" />
+          <span>مشخصات فنی و انتشار</span>
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+            <span className="text-slate-400 block mb-1">نسخه پایدار منتشر شده:</span>
+            <span className="font-mono text-cyan-300 font-bold text-sm">v1.5.0R (Production Release)</span>
           </div>
-        </div>
 
-        {/* About App */}
-        <div className="glass-card rounded-2xl p-6 space-y-4">
-          <h3 className="font-bold text-slate-100 text-base flex items-center space-x-2 space-x-reverse">
-            <Info className="w-5 h-5 text-blue-400" />
-            <span>درباره Personal Life OS</span>
-          </h3>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            این اپلیکیشن نسخه وب پورت شده از نسخه بومی اندروید (Native Android Personal Life OS) است. با پشتیبانی کامل از زبان فارسی، تقویم جلالی، اسکنر پیامک‌های بانکی، دستیار هوشمند جمینای و صندوق امن طراحی شده است.
-          </p>
-          <div className="text-[11px] text-slate-500">
-            نسخه: ۱.۵.۰ • پلتفرم: React + Vite + Tailwind CSS
+          <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+            <span className="text-slate-400 block mb-1">ساختار موضوعات:</span>
+            <span className="text-slate-200 font-semibold">فضاهای کاری تلگرام‌محور (Topic Workspaces)</span>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+            <span className="text-slate-400 block mb-1">تقویم فعال:</span>
+            <span className="text-slate-200 font-semibold">تقویم دوگانه (خورشیدی ایران به همراه میلادی)</span>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+            <span className="text-slate-400 block mb-1">پشتیبانی دستگاه:</span>
+            <span className="text-slate-200 font-semibold">واکنش‌گرا (موبایل، تبلت، شبیه‌ساز مجازی، دسکتاپ)</span>
           </div>
         </div>
       </div>

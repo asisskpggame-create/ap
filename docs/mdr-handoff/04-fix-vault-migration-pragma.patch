@@ -1,0 +1,26 @@
+From caadac774ab3c5410ba269355d565e86b228fc0f Mon Sep 17 00:00:00 2001
+From: Personal Life OS AI Contributor <mmadghost71@gmail.com>
+Date: Fri, 18 Dec 2026 21:11:31 +0000
+Subject: [PATCH] fix(DB-01): execute PRAGMA secure_delete=ON via query in
+ MIGRATION_9_10
+
+---
+ .../java/com/example/personallifeos/data/local/AppDatabase.kt   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/src/main/java/com/example/personallifeos/data/local/AppDatabase.kt b/app/src/main/java/com/example/personallifeos/data/local/AppDatabase.kt
+index 5e68f66..61fe2ae 100644
+--- a/app/src/main/java/com/example/personallifeos/data/local/AppDatabase.kt
++++ b/app/src/main/java/com/example/personallifeos/data/local/AppDatabase.kt
+@@ -248,7 +248,7 @@ abstract class AppDatabase : RoomDatabase() {
+         val MIGRATION_9_10 = object : Migration(9, 10) {
+             override fun migrate(db: SupportSQLiteDatabase) {
+                 // Encrypt legacy plaintext before exposing any records to the UI.
+-                db.execSQL("PRAGMA secure_delete=ON")
++                db.query("PRAGMA secure_delete=ON").use { it.moveToFirst() }
+                 val rows = mutableListOf<Triple<String, String, String>>()
+                 db.query("SELECT id, title, content FROM vault_notes").use { cursor ->
+                     while (cursor.moveToNext()) rows.add(Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
+-- 
+2.34.1
+

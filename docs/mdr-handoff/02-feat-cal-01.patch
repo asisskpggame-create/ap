@@ -1,0 +1,987 @@
+From 089ac57f12d3b9a91dc4804251c1d8ec9ce57d86 Mon Sep 17 00:00:00 2001
+From: Personal Life OS AI Contributor <mmadghost71@gmail.com>
+Date: Fri, 18 Dec 2026 20:48:14 +0000
+Subject: [PATCH] feat(CAL-01): add CalendarDateEngine, dual-date week/month
+ UI, and unit tests
+
+---
+ .../ui/screens/CalendarScreen.kt              | 501 ++++++++++++++----
+ .../util/calendar/CalendarDateEngine.kt       | 223 ++++++++
+ .../calendar/CalendarDateEngineTest.kt        |  81 +++
+ 3 files changed, 704 insertions(+), 101 deletions(-)
+ create mode 100644 app/src/main/java/com/example/personallifeos/util/calendar/CalendarDateEngine.kt
+ create mode 100644 app/src/test/java/com/example/personallifeos/calendar/CalendarDateEngineTest.kt
+
+diff --git a/app/src/main/java/com/example/personallifeos/ui/screens/CalendarScreen.kt b/app/src/main/java/com/example/personallifeos/ui/screens/CalendarScreen.kt
+index 36ebd97..26347c8 100644
+--- a/app/src/main/java/com/example/personallifeos/ui/screens/CalendarScreen.kt
++++ b/app/src/main/java/com/example/personallifeos/ui/screens/CalendarScreen.kt
+@@ -3,6 +3,7 @@ package com.example.personallifeos.ui.screens
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
++import androidx.compose.foundation.horizontalScroll
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -14,37 +15,44 @@ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.ArrowBack
+ import androidx.compose.material.icons.filled.ArrowForward
+ import androidx.compose.material.icons.filled.CalendarMonth
++import androidx.compose.material.icons.filled.Today
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableIntStateOf
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSaveable
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.testTag
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import com.example.personallifeos.data.model.TaskItem
+ import com.example.personallifeos.ui.components.AppCard
+ import com.example.personallifeos.ui.components.AppFilterChip
+-import com.example.personallifeos.ui.components.AppSectionHeader
+-import com.example.personallifeos.ui.theme.AmberWarning
+ import com.example.personallifeos.ui.theme.CyanPrimary
++import com.example.personallifeos.util.JalaliDate
+ import com.example.personallifeos.util.PersianUtils
++import com.example.personallifeos.util.calendar.CalendarDateEngine
++import java.time.ZoneId
+ 
+ @Composable
+ fun CalendarScreen(
+@@ -53,30 +61,52 @@ fun CalendarScreen(
+     onOpenTask: (TaskItem) -> Unit,
+     modifier: Modifier = Modifier
+ ) {
+-    var selectedCalendarTab by remember { mutableStateOf("MONTHLY") } // MONTHLY, WEEKLY, DAILY
+-    val today = com.example.personallifeos.util.JalaliDate.today()
+-    var month by remember { mutableStateOf(today.copy(day = 1)) }
+-    var selectedDayNumber by remember { mutableIntStateOf(today.day) }
++    val activeZone = remember { ZoneId.systemDefault() }
++    val today = remember(activeZone) { CalendarDateEngine.todayJalali(activeZone) }
+ 
+-    val daysOfWeekFa = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+-    val firstWeekday = ((month.toGregorian()?.dayOfWeek?.value ?: 6) + 1) % 7
+-    val daysInMonth = List(firstWeekday) { 0 } + (1..month.monthLength()).toList()
+-    val selectedDate = month.copy(day = selectedDayNumber)
+-    val selectedTasks = tasks.filter { task ->
+-        val date = com.example.personallifeos.util.JalaliDate.parse(task.dueDate)
+-        if (selectedCalendarTab == "MONTHLY" || selectedCalendarTab == "DAILY") date == selectedDate
+-        else {
+-            val first = selectedDate.toGregorian()
+-            val actual = date?.toGregorian()
+-            first != null && actual != null && !actual.isBefore(first) && actual.isBefore(first.plusDays(7))
++    var selectedCalendarTab by rememberSaveable { mutableStateOf("MONTHLY") } // MONTHLY, WEEKLY, DAILY
++    var displayedYear by rememberSaveable { mutableIntStateOf(today.year) }
++    var displayedMonth by rememberSaveable { mutableIntStateOf(today.month) }
++    var selectedDayNumber by rememberSaveable { mutableIntStateOf(today.day) }
++
++    val safeDay = CalendarDateEngine.clampDayToMonth(displayedYear, displayedMonth, selectedDayNumber)
++    val selectedDate = JalaliDate(displayedYear, displayedMonth, safeDay)
++    val selectedGregorian = remember(selectedDate) { CalendarDateEngine.toGregorianOrNull(selectedDate) }
++
++    val monthCells = remember(displayedYear, displayedMonth, today) {
++        CalendarDateEngine.buildMonthGrid(displayedYear, displayedMonth, today)
++    }
++    val weekRange = remember(selectedDate) { CalendarDateEngine.iranianWeekRange(selectedDate) }
++    val gregorianSpan = remember(displayedYear, displayedMonth) {
++        CalendarDateEngine.gregorianSpanLabel(displayedYear, displayedMonth)
++    }
++
++    val tasksByDate = remember(tasks, activeZone) {
++        tasks.mapNotNull { task ->
++            val parsed = CalendarDateEngine.parseTaskDate(task.dueDate, activeZone)
++            parsed?.let { it to task }
++        }.groupBy(keySelector = { it.first }, valueTransform = { it.second })
++    }
++
++    val selectedTasks = remember(tasksByDate, selectedCalendarTab, selectedDate, weekRange) {
++        when (selectedCalendarTab) {
++            "WEEKLY" -> weekRange.days.flatMap { (jDate, _) -> tasksByDate[jDate].orEmpty() }
++            else -> tasksByDate[selectedDate].orEmpty()
+         }
+     }
+ 
++    val jumpToToday = {
++        displayedYear = today.year
++        displayedMonth = today.month
++        selectedDayNumber = today.day
++    }
++
+     LazyColumn(
+         modifier = modifier
+             .fillMaxSize()
+-            .padding(horizontal = 18.dp, vertical = 12.dp),
+-        verticalArrangement = Arrangement.spacedBy(16.dp)
++            .padding(horizontal = 18.dp, vertical = 12.dp)
++            .testTag("calendar_screen"),
++        verticalArrangement = Arrangement.spacedBy(14.dp)
+     ) {
+         // Top Header
+         item {
+@@ -93,35 +123,45 @@ fun CalendarScreen(
+                     )
+                 }
+ 
+-                Text(
+-                    text = "تقویم",
+-                    style = MaterialTheme.typography.titleLarge,
+-                    fontWeight = FontWeight.Black,
+-                    color = MaterialTheme.colorScheme.onBackground
+-                )
++                Column(horizontalAlignment = Alignment.CenterHorizontally) {
++                    Text(
++                        text = "تقویم",
++                        style = MaterialTheme.typography.titleLarge,
++                        fontWeight = FontWeight.Black,
++                        color = MaterialTheme.colorScheme.onBackground
++                    )
++                    Text(
++                        text = activeZone.id,
++                        fontSize = 10.sp,
++                        color = MaterialTheme.colorScheme.onSurfaceVariant
++                    )
++                }
+ 
+-                Box(
++                IconButton(
++                    onClick = jumpToToday,
+                     modifier = Modifier
+                         .size(36.dp)
+                         .clip(CircleShape)
+-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+-                    contentAlignment = Alignment.Center
++                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                 ) {
+                     Icon(
+-                        imageVector = Icons.Default.CalendarMonth,
+-                        contentDescription = null,
++                        imageVector = Icons.Default.Today,
++                        contentDescription = "پرش به امروز",
+                         tint = MaterialTheme.colorScheme.primary,
+-                        modifier = Modifier.size(20.dp)
++                        modifier = Modifier.size(19.dp)
+                     )
+                 }
+             }
+         }
+ 
+-        // View Tabs (ماهانه, هفتگی, روزانه)
++        // View Tabs (روزانه, هفتگی, ماهانه) + Today button
+         item {
+             Row(
+-                modifier = Modifier.fillMaxWidth(),
+-                horizontalArrangement = Arrangement.spacedBy(8.dp)
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .horizontalScroll(rememberScrollState()),
++                horizontalArrangement = Arrangement.spacedBy(8.dp),
++                verticalAlignment = Alignment.CenterVertically
+             ) {
+                 AppFilterChip(
+                     text = "روزانه",
+@@ -138,99 +178,304 @@ fun CalendarScreen(
+                     isSelected = selectedCalendarTab == "MONTHLY",
+                     onClick = { selectedCalendarTab = "MONTHLY" }
+                 )
++                if (selectedDate != today) {
++                    TextButton(onClick = jumpToToday) {
++                        Text("امروز", fontSize = 12.sp, fontWeight = FontWeight.Bold)
++                    }
++                }
+             }
+         }
+ 
+-        // Jalali Month Selector (< آبان ۱۴۰۳ >)
++        // Month & Year Navigation Header
+         item {
+             Row(
+                 modifier = Modifier
+                     .fillMaxWidth()
+-                    .padding(vertical = 4.dp),
++                    .padding(vertical = 2.dp),
+                 horizontalArrangement = Arrangement.SpaceBetween,
+                 verticalAlignment = Alignment.CenterVertically
+             ) {
+-                IconButton(onClick = { month = month.nextMonth(1); selectedDayNumber = 1 }) {
+-                    Icon(Icons.Default.ArrowForward, contentDescription = "ماه بعد", tint = MaterialTheme.colorScheme.primary)
++                IconButton(
++                    onClick = {
++                        val next = CalendarDateEngine.shiftMonth(displayedYear, displayedMonth, safeDay, 1)
++                        displayedYear = next.year
++                        displayedMonth = next.month
++                        selectedDayNumber = next.day
++                    }
++                ) {
++                    Icon(
++                        Icons.Default.ArrowForward,
++                        contentDescription = "ماه بعد",
++                        tint = MaterialTheme.colorScheme.primary
++                    )
+                 }
+ 
+-                Text(
+-                    text = "${PersianUtils.JALALI_MONTH_NAMES[month.month - 1]} ${PersianUtils.formatPersianNumber(month.year.toLong())}",
+-                    fontSize = 17.sp,
+-                    fontWeight = FontWeight.Bold,
+-                    color = MaterialTheme.colorScheme.onBackground
+-                )
++                Column(horizontalAlignment = Alignment.CenterHorizontally) {
++                    Text(
++                        text = "${PersianUtils.JALALI_MONTH_NAMES[displayedMonth - 1]} ${PersianUtils.formatPersianNumber(displayedYear.toLong())}",
++                        fontSize = 17.sp,
++                        fontWeight = FontWeight.Bold,
++                        color = MaterialTheme.colorScheme.onBackground
++                    )
++                    if (gregorianSpan.isNotEmpty()) {
++                        Text(
++                            text = gregorianSpan,
++                            fontSize = 11.sp,
++                            color = MaterialTheme.colorScheme.onSurfaceVariant
++                        )
++                    }
++                }
+ 
+-                IconButton(onClick = { month = month.nextMonth(-1); selectedDayNumber = 1 }) {
+-                    Icon(Icons.Default.ArrowBack, contentDescription = "ماه قبل", tint = MaterialTheme.colorScheme.primary)
++                IconButton(
++                    onClick = {
++                        val prev = CalendarDateEngine.shiftMonth(displayedYear, displayedMonth, safeDay, -1)
++                        displayedYear = prev.year
++                        displayedMonth = prev.month
++                        selectedDayNumber = prev.day
++                    }
++                ) {
++                    Icon(
++                        Icons.Default.ArrowBack,
++                        contentDescription = "ماه قبل",
++                        tint = MaterialTheme.colorScheme.primary
++                    )
+                 }
+             }
+         }
+ 
+-        // Month Grid Card
++        // Calendar View Surface: MONTHLY grid, WEEKLY strip, or DAILY summary card
+         item {
+-            AppCard(
+-                modifier = Modifier.fillMaxWidth(),
+-                shape = RoundedCornerShape(20.dp),
+-                backgroundColor = MaterialTheme.colorScheme.surface
+-            ) {
+-                Column(
+-                    modifier = Modifier
+-                        .fillMaxWidth()
+-                        .padding(16.dp),
+-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+-                ) {
+-                    // Day headers (ش تا ج)
+-                    Row(
++            when (selectedCalendarTab) {
++                "WEEKLY" -> {
++                    AppCard(
+                         modifier = Modifier.fillMaxWidth(),
+-                        horizontalArrangement = Arrangement.SpaceBetween
++                        shape = RoundedCornerShape(20.dp),
++                        backgroundColor = MaterialTheme.colorScheme.surface
+                     ) {
+-                        daysOfWeekFa.forEach { dayName ->
++                        Column(
++                            modifier = Modifier
++                                .fillMaxWidth()
++                                .padding(14.dp),
++                            verticalArrangement = Arrangement.spacedBy(10.dp)
++                        ) {
+                             Text(
+-                                text = dayName,
++                                text = "هفته ${weekRange.startJalali.persian()} تا ${weekRange.endJalali.persian()}",
+                                 fontSize = 12.sp,
+                                 fontWeight = FontWeight.Bold,
+-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                                modifier = Modifier.weight(1f),
+-                                textAlign = TextAlign.Center
++                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                             )
++                            Row(
++                                modifier = Modifier.fillMaxWidth(),
++                                horizontalArrangement = Arrangement.spacedBy(4.dp)
++                            ) {
++                                weekRange.days.forEachIndexed { idx, (jDate, gDate) ->
++                                    val isSelected = jDate == selectedDate
++                                    val isToday = jDate == today
++                                    val dayTaskCount = tasksByDate[jDate]?.size ?: 0
++                                    val bg = if (isSelected) {
++                                        MaterialTheme.colorScheme.primary
++                                    } else if (isToday) {
++                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
++                                    } else {
++                                        Color.Transparent
++                                    }
++                                    val textCol = if (isSelected) Color.Black else MaterialTheme.colorScheme.onSurface
++                                    Column(
++                                        modifier = Modifier
++                                            .weight(1f)
++                                            .clip(RoundedCornerShape(14.dp))
++                                            .background(bg)
++                                            .border(
++                                                width = if (isToday && !isSelected) 1.dp else 0.dp,
++                                                color = if (isToday && !isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else Color.Transparent,
++                                                shape = RoundedCornerShape(14.dp)
++                                            )
++                                            .clickable {
++                                                displayedYear = jDate.year
++                                                displayedMonth = jDate.month
++                                                selectedDayNumber = jDate.day
++                                            }
++                                            .padding(vertical = 8.dp),
++                                        horizontalAlignment = Alignment.CenterHorizontally,
++                                        verticalArrangement = Arrangement.spacedBy(2.dp)
++                                    ) {
++                                        Text(
++                                            text = CalendarDateEngine.WEEKDAY_SHORT_FA[idx],
++                                            fontSize = 10.sp,
++                                            color = if (isSelected) Color.Black.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
++                                        )
++                                        Text(
++                                            text = PersianUtils.formatPersianNumber(jDate.day.toLong()),
++                                            fontSize = 14.sp,
++                                            fontWeight = FontWeight.Bold,
++                                            color = textCol
++                                        )
++                                        Text(
++                                            text = gDate.dayOfMonth.toString(),
++                                            fontSize = 9.sp,
++                                            color = if (isSelected) Color.Black.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant
++                                        )
++                                        if (dayTaskCount > 0) {
++                                            Box(
++                                                modifier = Modifier
++                                                    .size(5.dp)
++                                                    .clip(CircleShape)
++                                                    .background(if (isSelected) Color.Black else CyanPrimary)
++                                            )
++                                        }
++                                    }
++                                }
++                            }
+                         }
+                     }
++                }
+ 
+-                    // Month days rows
+-                    daysInMonth.chunked(7).forEach { week ->
++                "DAILY" -> {
++                    AppCard(
++                        modifier = Modifier.fillMaxWidth(),
++                        shape = RoundedCornerShape(20.dp),
++                        backgroundColor = MaterialTheme.colorScheme.surface
++                    ) {
+                         Row(
+-                            modifier = Modifier.fillMaxWidth(),
+-                            horizontalArrangement = Arrangement.SpaceBetween
++                            modifier = Modifier
++                                .fillMaxWidth()
++                                .padding(16.dp),
++                            horizontalArrangement = Arrangement.SpaceBetween,
++                            verticalAlignment = Alignment.CenterVertically
+                         ) {
+-                            week.forEach { dayNum ->
+-                                if (dayNum == 0) { Spacer(modifier = Modifier.weight(1f)); return@forEach }
+-                                val isSelected = dayNum == selectedDayNumber
+-                                val isToday = month.copy(day = dayNum) == today
+-                                val bg = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+-                                val textCol = if (isSelected) Color.Black else (if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
++                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
++                                Text(
++                                    text = selectedDate.persian(),
++                                    fontSize = 20.sp,
++                                    fontWeight = FontWeight.Black,
++                                    color = MaterialTheme.colorScheme.onSurface
++                                )
++                                if (selectedGregorian != null) {
++                                    Text(
++                                        text = CalendarDateEngine.formatGregorianShort(selectedGregorian),
++                                        fontSize = 12.sp,
++                                        color = MaterialTheme.colorScheme.onSurfaceVariant
++                                    )
++                                }
++                            }
++                            Box(
++                                modifier = Modifier
++                                    .size(44.dp)
++                                    .clip(RoundedCornerShape(14.dp))
++                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
++                                contentAlignment = Alignment.Center
++                            ) {
++                                Icon(
++                                    imageVector = Icons.Default.CalendarMonth,
++                                    contentDescription = null,
++                                    tint = MaterialTheme.colorScheme.primary
++                                )
++                            }
++                        }
++                    }
++                }
+ 
+-                                Box(
+-                                    modifier = Modifier
+-                                        .weight(1f)
+-                                        .size(36.dp)
+-                                        .clip(CircleShape)
+-                                        .background(bg)
+-                                        .clickable { selectedDayNumber = dayNum },
+-                                    contentAlignment = Alignment.Center
+-                                ) {
++                else -> {
++                    AppCard(
++                        modifier = Modifier.fillMaxWidth(),
++                        shape = RoundedCornerShape(20.dp),
++                        backgroundColor = MaterialTheme.colorScheme.surface
++                    ) {
++                        Column(
++                            modifier = Modifier
++                                .fillMaxWidth()
++                                .padding(14.dp),
++                            verticalArrangement = Arrangement.spacedBy(8.dp)
++                        ) {
++                            // Day headers (ش تا ج)
++                            Row(
++                                modifier = Modifier.fillMaxWidth(),
++                                horizontalArrangement = Arrangement.SpaceBetween
++                            ) {
++                                CalendarDateEngine.WEEKDAY_SHORT_FA.forEach { dayName ->
+                                     Text(
+-                                        text = PersianUtils.formatPersianNumber(dayNum.toLong()),
+-                                        fontSize = 13.sp,
+-                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+-                                        color = textCol
++                                        text = dayName,
++                                        fontSize = 12.sp,
++                                        fontWeight = FontWeight.Bold,
++                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
++                                        modifier = Modifier.weight(1f),
++                                        textAlign = TextAlign.Center
+                                     )
+                                 }
+                             }
+-                            // Fill empty slots if last week has < 7 days
+-                            if (week.size < 7) {
+-                                repeat(7 - week.size) {
+-                                    Spacer(modifier = Modifier.weight(1f))
++
++                            // Month days rows
++                            monthCells.chunked(7).forEach { week ->
++                                Row(
++                                    modifier = Modifier.fillMaxWidth(),
++                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
++                                ) {
++                                    week.forEach { cell ->
++                                        val jDate = cell.jalaliDate
++                                        val gDate = cell.gregorianDate
++                                        if (jDate == null || gDate == null) {
++                                            Spacer(
++                                                modifier = Modifier
++                                                    .weight(1f)
++                                                    .height(44.dp)
++                                            )
++                                            return@forEach
++                                        }
++                                        val isSelected = jDate == selectedDate
++                                        val isToday = cell.isToday
++                                        val dayTaskCount = tasksByDate[jDate]?.size ?: 0
++                                        val bg = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
++                                        val textCol = when {
++                                            isSelected -> Color.Black
++                                            isToday -> MaterialTheme.colorScheme.primary
++                                            else -> MaterialTheme.colorScheme.onSurface
++                                        }
++
++                                        Box(
++                                            modifier = Modifier
++                                                .weight(1f)
++                                                .height(44.dp)
++                                                .clip(RoundedCornerShape(12.dp))
++                                                .background(bg)
++                                                .border(
++                                                    width = if (isToday && !isSelected) 1.dp else 0.dp,
++                                                    color = if (isToday && !isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else Color.Transparent,
++                                                    shape = RoundedCornerShape(12.dp)
++                                                )
++                                                .clickable { selectedDayNumber = jDate.day },
++                                            contentAlignment = Alignment.Center
++                                        ) {
++                                            Column(
++                                                horizontalAlignment = Alignment.CenterHorizontally,
++                                                verticalArrangement = Arrangement.Center
++                                            ) {
++                                                Text(
++                                                    text = PersianUtils.formatPersianNumber(jDate.day.toLong()),
++                                                    fontSize = 13.sp,
++                                                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
++                                                    color = textCol
++                                                )
++                                                Row(
++                                                    verticalAlignment = Alignment.CenterVertically,
++                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
++                                                ) {
++                                                    Text(
++                                                        text = gDate.dayOfMonth.toString(),
++                                                        fontSize = 8.sp,
++                                                        color = if (isSelected) Color.Black.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant
++                                                    )
++                                                    if (dayTaskCount > 0) {
++                                                        Box(
++                                                            modifier = Modifier
++                                                                .size(4.dp)
++                                                                .clip(CircleShape)
++                                                                .background(if (isSelected) Color.Black else CyanPrimary)
++                                                        )
++                                                    }
++                                                }
++                                            }
++                                        }
++                                    }
+                                 }
+                             }
+                         }
+@@ -239,10 +484,51 @@ fun CalendarScreen(
+             }
+         }
+ 
+-        // Today's Events
++        // Year quick shift controls (useful across year boundaries and leap years)
+         item {
++            Row(
++                modifier = Modifier.fillMaxWidth(),
++                horizontalArrangement = Arrangement.SpaceBetween,
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                TextButton(
++                    onClick = {
++                        val nextYear = CalendarDateEngine.shiftYear(displayedYear, displayedMonth, safeDay, 1)
++                        displayedYear = nextYear.year
++                        displayedMonth = nextYear.month
++                        selectedDayNumber = nextYear.day
++                    }
++                ) {
++                    Text("سال بعد", fontSize = 12.sp)
++                }
++                val leapLabel = if (CalendarDateEngine.isLeapJalaliYear(displayedYear)) "کبیسه" else "عادی"
++                Text(
++                    text = "سال ${PersianUtils.formatPersianNumber(displayedYear.toLong())} ($leapLabel)",
++                    fontSize = 11.sp,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant
++                )
++                TextButton(
++                    onClick = {
++                        val prevYear = CalendarDateEngine.shiftYear(displayedYear, displayedMonth, safeDay, -1)
++                        displayedYear = prevYear.year
++                        displayedMonth = prevYear.month
++                        selectedDayNumber = prevYear.day
++                    }
++                ) {
++                    Text("سال قبل", fontSize = 12.sp)
++                }
++            }
++        }
++
++        // Events / Tasks for selected day or week
++        item {
++            val sectionTitle = if (selectedCalendarTab == "WEEKLY") {
++                "وظایف هفته (${PersianUtils.formatPersianNumber(selectedTasks.size.toLong())})"
++            } else {
++                "وظایف ${selectedDate.persian()} (${PersianUtils.formatPersianNumber(selectedTasks.size.toLong())})"
++            }
+             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+-                Text("وظایف ${selectedDate.persian()}", fontWeight = FontWeight.Bold)
++                Text(sectionTitle, fontWeight = FontWeight.Bold)
+ 
+                 AppCard(
+                     modifier = Modifier.fillMaxWidth(),
+@@ -255,11 +541,22 @@ fun CalendarScreen(
+                             .padding(14.dp),
+                         verticalArrangement = Arrangement.spacedBy(12.dp)
+                     ) {
+-                        if (selectedTasks.isEmpty()) Text("وظیفه‌ای برای این بازه ثبت نشده است.")
+-                        selectedTasks.forEach { task ->
+-                            Box(modifier = Modifier.clickable { onOpenTask(task) }) {
+-                                EventItemRow(task.dueDate, task.title, task.category.titleFa,
+-                                    if (task.completed) Color.Gray else CyanPrimary)
++                        if (selectedTasks.isEmpty()) {
++                            Text(
++                                text = "وظیفه‌ای برای این بازه ثبت نشده است.",
++                                fontSize = 12.sp,
++                                color = MaterialTheme.colorScheme.onSurfaceVariant
++                            )
++                        } else {
++                            selectedTasks.forEach { task ->
++                                Box(modifier = Modifier.clickable { onOpenTask(task) }) {
++                                    EventItemRow(
++                                        time = task.dueDate,
++                                        title = task.title,
++                                        category = task.category.titleFa,
++                                        dotColor = if (task.completed) Color.Gray else CyanPrimary
++                                    )
++                                }
+                             }
+                         }
+                     }
+@@ -287,7 +584,7 @@ private fun EventItemRow(
+     ) {
+         Text(
+             text = time,
+-            fontSize = 12.sp,
++            fontSize = 11.sp,
+             fontWeight = FontWeight.Bold,
+             color = MaterialTheme.colorScheme.onSurfaceVariant
+         )
+@@ -304,6 +601,8 @@ private fun EventItemRow(
+             fontSize = 12.sp,
+             fontWeight = FontWeight.SemiBold,
+             color = MaterialTheme.colorScheme.onSurface,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
+             modifier = Modifier.weight(1f)
+         )
+ 
+diff --git a/app/src/main/java/com/example/personallifeos/util/calendar/CalendarDateEngine.kt b/app/src/main/java/com/example/personallifeos/util/calendar/CalendarDateEngine.kt
+new file mode 100644
+index 0000000..197019b
+--- /dev/null
++++ b/app/src/main/java/com/example/personallifeos/util/calendar/CalendarDateEngine.kt
+@@ -0,0 +1,223 @@
++package com.example.personallifeos.util.calendar
++
++import com.example.personallifeos.util.JalaliDate
++import java.time.DayOfWeek
++import java.time.Instant
++import java.time.LocalDate
++import java.time.ZoneId
++import java.util.Locale
++
++/**
++ * Pure, side-effect-free Solar Hijri (Iranian) / Gregorian calendar engine for CAL-01.
++ * Keeps PersianUtils and JalaliDate untouched while enforcing strict leap-year validation,
++ * timezone-explicit "today" lookup, Iranian Saturday–Friday week ranges, and safe navigation.
++ */
++object CalendarDateEngine {
++
++    val DEFAULT_ZONE: ZoneId = ZoneId.of("Asia/Tehran")
++
++    val WEEKDAY_SHORT_FA = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
++
++    val GREGORIAN_MONTH_SHORT_EN = listOf(
++        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
++        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
++    )
++
++    data class MonthGridCell(
++        val jalaliDate: JalaliDate?,
++        val gregorianDate: LocalDate?,
++        val isToday: Boolean = false
++    )
++
++    data class WeekRange(
++        val startJalali: JalaliDate,
++        val endJalali: JalaliDate,
++        val startGregorian: LocalDate,
++        val endGregorian: LocalDate,
++        val days: List<Pair<JalaliDate, LocalDate>>
++    )
++
++    fun normalizeDigits(input: String): String {
++        val sb = StringBuilder(input.length)
++        for (ch in input) {
++            sb.append(
++                when (ch) {
++                    in '۰'..'۹' -> ('0' + (ch - '۰'))
++                    in '٠'..'٩' -> ('0' + (ch - '٠'))
++                    else -> ch
++                }
++            )
++        }
++        return sb.toString()
++    }
++
++    fun toPersianDigits(input: String): String {
++        val sb = StringBuilder(input.length)
++        for (ch in input) {
++            sb.append(if (ch in '0'..'9') ('۰' + (ch - '0')) else ch)
++        }
++        return sb.toString()
++    }
++
++    fun todayJalali(
++        zoneId: ZoneId = ZoneId.systemDefault(),
++        instant: Instant = Instant.now()
++    ): JalaliDate {
++        val localDate = instant.atZone(zoneId).toLocalDate()
++        return fromGregorian(localDate)
++    }
++
++    fun fromGregorian(date: LocalDate): JalaliDate {
++        return JalaliDate.fromGregorian(date)
++    }
++
++    fun toGregorianOrNull(date: JalaliDate): LocalDate? {
++        if (date.month !in 1..12 || date.day !in 1..31) return null
++        if (date.month in 7..11 && date.day > 30) return null
++        if (date.month == 12 && date.day > 30) return null
++        val candidate = date.toGregorian() ?: return null
++        return candidate.takeIf { fromGregorian(it) == date }
++    }
++
++    fun isLeapJalaliYear(year: Int): Boolean {
++        return toGregorianOrNull(JalaliDate(year, 12, 30)) != null
++    }
++
++    fun monthLength(year: Int, month: Int): Int {
++        require(month in 1..12) { "Month must be in 1..12, got $month" }
++        return when {
++            month <= 6 -> 31
++            month <= 11 -> 30
++            isLeapJalaliYear(year) -> 30
++            else -> 29
++        }
++    }
++
++    fun clampDayToMonth(year: Int, month: Int, day: Int): Int {
++        val maxDay = monthLength(year, month)
++        return day.coerceIn(1, maxDay)
++    }
++
++    fun shiftMonth(year: Int, month: Int, selectedDay: Int, deltaMonths: Int): JalaliDate {
++        val totalMonths = year * 12 + (month - 1) + deltaMonths
++        val newYear = Math.floorDiv(totalMonths, 12)
++        val newMonth = Math.floorMod(totalMonths, 12) + 1
++        val clampedDay = clampDayToMonth(newYear, newMonth, selectedDay)
++        return JalaliDate(newYear, newMonth, clampedDay)
++    }
++
++    fun shiftYear(year: Int, month: Int, selectedDay: Int, deltaYears: Int): JalaliDate {
++        val newYear = (year + deltaYears).coerceIn(1200, 1600)
++        val clampedDay = clampDayToMonth(newYear, month, selectedDay)
++        return JalaliDate(newYear, month, clampedDay)
++    }
++
++    /**
++     * Strictly parses a Solar Hijri date (YYYY/MM/DD or YYYY-MM-DD), rejecting invalid
++     * days such as Esfand 30 in a non-leap year (e.g. 1404/12/30).
++     */
++    fun parseStrict(raw: String): JalaliDate? {
++        val normalized = normalizeDigits(raw).trim()
++        if (normalized.isEmpty()) return null
++        val match = Regex("""^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:\D|$)""").find(normalized)
++            ?: return null
++        val year = match.groupValues[1].toIntOrNull() ?: return null
++        val month = match.groupValues[2].toIntOrNull() ?: return null
++        val day = match.groupValues[3].toIntOrNull() ?: return null
++        if (year !in 1200..1600 || month !in 1..12) return null
++        if (day !in 1..monthLength(year, month)) return null
++        val candidate = JalaliDate(year, month, day)
++        return candidate.takeIf { toGregorianOrNull(it) != null }
++    }
++
++    /**
++     * Parses a task due date string safely. Handles explicit Solar Hijri dates and
++     * common Persian relative markers ("امروز", "فردا", "پس‌فردا") using the given zone/clock.
++     */
++    fun parseTaskDate(
++        rawDueDate: String,
++        zoneId: ZoneId = ZoneId.systemDefault(),
++        instant: Instant = Instant.now()
++    ): JalaliDate? {
++        val trimmed = rawDueDate.trim()
++        if (trimmed.isEmpty()) return null
++        parseStrict(trimmed)?.let { return it }
++        val base = instant.atZone(zoneId).toLocalDate()
++        return when {
++            trimmed.startsWith("امروز") -> fromGregorian(base)
++            trimmed.startsWith("فردا") -> fromGregorian(base.plusDays(1))
++            trimmed.startsWith("پس‌فردا") || trimmed.startsWith("پس فردا") -> fromGregorian(base.plusDays(2))
++            trimmed.startsWith("دیروز") -> fromGregorian(base.minusDays(1))
++            else -> null
++        }
++    }
++
++    /** Maps java.time.DayOfWeek to Iranian week index: Saturday=0 .. Friday=6. */
++    fun iranianWeekdayIndex(dayOfWeek: DayOfWeek): Int = (dayOfWeek.value + 1) % 7
++
++    /** Computes the Saturday–Friday Iranian week containing [anchorDate]. */
++    fun iranianWeekRange(anchorDate: JalaliDate): WeekRange {
++        val anchorGregorian = toGregorianOrNull(anchorDate)
++            ?: error("Invalid Jalali date: $anchorDate")
++        val offsetFromSaturday = iranianWeekdayIndex(anchorGregorian.dayOfWeek).toLong()
++        val startGreg = anchorGregorian.minusDays(offsetFromSaturday)
++        val days = (0L..6L).map { idx ->
++            val greg = startGreg.plusDays(idx)
++            fromGregorian(greg) to greg
++        }
++        return WeekRange(
++            startJalali = days.first().first,
++            endJalali = days.last().first,
++            startGregorian = days.first().second,
++            endGregorian = days.last().second,
++            days = days
++        )
++    }
++
++    /**
++     * Generates a complete Saturday–Friday month grid (always multiples of 7 cells)
++     * with paired Gregorian dates for dual-calendar rendering.
++     */
++    fun buildMonthGrid(
++        year: Int,
++        month: Int,
++        today: JalaliDate
++    ): List<MonthGridCell> {
++        val firstJalali = JalaliDate(year, month, 1)
++        val firstGreg = toGregorianOrNull(firstJalali) ?: return emptyList()
++        val leadingEmpty = iranianWeekdayIndex(firstGreg.dayOfWeek)
++        val daysInMonth = monthLength(year, month)
++
++        val cells = ArrayList<MonthGridCell>(leadingEmpty + daysInMonth + 6)
++        repeat(leadingEmpty) {
++            cells.add(MonthGridCell(jalaliDate = null, gregorianDate = null))
++        }
++        for (day in 1..daysInMonth) {
++            val j = JalaliDate(year, month, day)
++            val g = firstGreg.plusDays((day - 1).toLong())
++            cells.add(MonthGridCell(jalaliDate = j, gregorianDate = g, isToday = j == today))
++        }
++        while (cells.size % 7 != 0) {
++            cells.add(MonthGridCell(jalaliDate = null, gregorianDate = null))
++        }
++        return cells
++    }
++
++    /** Returns a compact Gregorian month/year range label spanning the given Jalali month. */
++    fun gregorianSpanLabel(year: Int, month: Int): String {
++        val first = toGregorianOrNull(JalaliDate(year, month, 1)) ?: return ""
++        val last = first.plusDays((monthLength(year, month) - 1).toLong())
++        val firstM = GREGORIAN_MONTH_SHORT_EN[first.monthValue - 1]
++        val lastM = GREGORIAN_MONTH_SHORT_EN[last.monthValue - 1]
++        return if (first.year == last.year) {
++            if (firstM == lastM) "$firstM ${first.year}" else "$firstM–$lastM ${first.year}"
++        } else {
++            "$firstM ${first.year}–$lastM ${last.year}"
++        }
++    }
++
++    fun formatGregorianShort(date: LocalDate): String {
++        val monthName = GREGORIAN_MONTH_SHORT_EN[date.monthValue - 1]
++        return String.format(Locale.ROOT, "%d %s %d", date.dayOfMonth, monthName, date.year)
++    }
++}
+diff --git a/app/src/test/java/com/example/personallifeos/calendar/CalendarDateEngineTest.kt b/app/src/test/java/com/example/personallifeos/calendar/CalendarDateEngineTest.kt
+new file mode 100644
+index 0000000..01ee4ee
+--- /dev/null
++++ b/app/src/test/java/com/example/personallifeos/calendar/CalendarDateEngineTest.kt
+@@ -0,0 +1,81 @@
++package com.example.personallifeos.calendar
++
++import com.example.personallifeos.util.JalaliDate
++import com.example.personallifeos.util.calendar.CalendarDateEngine
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import java.time.Instant
++import java.time.LocalDate
++import java.time.ZoneId
++
++class CalendarDateEngineTest {
++
++    @Test
++    fun leapYearsAndEsfandLengthsAreAccurate() {
++        assertTrue(CalendarDateEngine.isLeapJalaliYear(1403))
++        assertEquals(30, CalendarDateEngine.monthLength(1403, 12))
++
++        assertFalse(CalendarDateEngine.isLeapJalaliYear(1404))
++        assertEquals(29, CalendarDateEngine.monthLength(1404, 12))
++
++        assertEquals(31, CalendarDateEngine.monthLength(1405, 1))
++        assertEquals(30, CalendarDateEngine.monthLength(1405, 7))
++    }
++
++    @Test
++    fun parseStrictRejectsInvalidLeapDayAndAcceptsPersianDigits() {
++        assertNotNull(CalendarDateEngine.parseStrict("۱۴۰۳/۱۲/۳۰"))
++        assertNull(CalendarDateEngine.parseStrict("1404/12/30"))
++        assertNull(CalendarDateEngine.parseStrict("1405/00/10"))
++        assertNull(CalendarDateEngine.parseStrict("1405/07/31"))
++        assertEquals(JalaliDate(1405, 9, 27), CalendarDateEngine.parseStrict("۱۴۰۵-۰۹-۲۷"))
++    }
++
++    @Test
++    fun shiftMonthAndYearClampDayAcrossLeapBoundary() {
++        val nextYear = CalendarDateEngine.shiftYear(1403, 12, 30, 1)
++        assertEquals(JalaliDate(1404, 12, 29), nextYear)
++
++        val nextMonth = CalendarDateEngine.shiftMonth(1403, 12, 30, 1)
++        assertEquals(JalaliDate(1404, 1, 30), nextMonth)
++
++        val prevMonthFromFarvardin = CalendarDateEngine.shiftMonth(1405, 1, 31, -1)
++        assertEquals(JalaliDate(1404, 12, 29), prevMonthFromFarvardin)
++    }
++
++    @Test
++    fun iranianWeekStartsSaturdayAndEndsFriday() {
++        // 2026-12-18 is Friday (1405/09/27) -> week should be Sat 1405/09/21 .. Fri 1405/09/27
++        val anchor = CalendarDateEngine.fromGregorian(LocalDate.of(2026, 12, 18))
++        val week = CalendarDateEngine.iranianWeekRange(anchor)
++        assertEquals(7, week.days.size)
++        assertEquals(LocalDate.of(2026, 12, 12), week.startGregorian)
++        assertEquals(LocalDate.of(2026, 12, 18), week.endGregorian)
++        assertEquals(JalaliDate(1405, 9, 21), week.startJalali)
++        assertEquals(JalaliDate(1405, 9, 27), week.endJalali)
++    }
++
++    @Test
++    fun timezoneBoundaryProducesDistinctLocalDates() {
++        // 2026-12-18T22:00:00Z is 2026-12-19 01:30 in Asia/Tehran (+03:30)
++        val instant = Instant.parse("2026-12-18T22:00:00Z")
++        val utcToday = CalendarDateEngine.todayJalali(ZoneId.of("UTC"), instant)
++        val tehranToday = CalendarDateEngine.todayJalali(ZoneId.of("Asia/Tehran"), instant)
++        assertEquals(JalaliDate(1405, 9, 27), utcToday)
++        assertEquals(JalaliDate(1405, 9, 28), tehranToday)
++    }
++
++    @Test
++    fun monthGridIsAlwaysMultipleOfSevenWithExpectedDays() {
++        val today = JalaliDate(1405, 9, 27)
++        val grid = CalendarDateEngine.buildMonthGrid(1405, 9, today)
++        assertEquals(0, grid.size % 7)
++        val nonEmpty = grid.filter { it.jalaliDate != null }
++        assertEquals(30, nonEmpty.size)
++        assertEquals(1, nonEmpty.count { it.isToday })
++    }
++}
+-- 
+2.34.1
+

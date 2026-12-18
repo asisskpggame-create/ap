@@ -1,0 +1,18 @@
+{
+  "name": "Personal Life OS — سیستم مدیریت جامع زندگی",
+  "short_name": "Life OS",
+  "description": "دستیار و پلنر هوشمند مدیریت کارهای روزمره، عادات، هزینه‌ها و سلامت با تم اختصاصی فارسی",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
