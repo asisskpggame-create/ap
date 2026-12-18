@@ -71,16 +71,7 @@ fun TopicsScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("ALL") } // ALL, ACTIVE, ARCHIVED
 
-    val filteredTopics = topics.filter { topic ->
-        val matchesSearch = topic.title.contains(searchQuery, ignoreCase = true) ||
-                topic.description.contains(searchQuery, ignoreCase = true)
-        val matchesFilter = when (selectedFilter) {
-            "ACTIVE" -> topic.isActive && !topic.isArchived
-            "ARCHIVED" -> topic.isArchived
-            else -> true
-        }
-        matchesSearch && matchesFilter
-    }
+    val filteredTopics = filterAndSortTopics(topics, searchQuery, selectedFilter)
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -336,4 +327,22 @@ private fun TopicCardItem(
             }
         }
     }
+}
+
+
+internal fun filterAndSortTopics(topics: List<TopicItem>, searchQuery: String, selectedFilter: String): List<TopicItem> {
+    val query = searchQuery.trim()
+    return topics.filter { topic ->
+        val matchesSearch = topic.title.contains(query, ignoreCase = true) ||
+            topic.description.contains(query, ignoreCase = true) ||
+            topic.tagOrCategory.contains(query, ignoreCase = true)
+        val matchesFilter = when (selectedFilter) {
+            "ACTIVE" -> topic.isActive && !topic.isArchived
+            "ARCHIVED" -> topic.isArchived
+            else -> true
+        }
+        matchesSearch && matchesFilter
+    }.sortedWith(compareBy<TopicItem> { it.isArchived }
+        .thenByDescending { it.isActive }
+        .thenByDescending { it.priority.weight })
 }
