@@ -248,7 +248,7 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // Encrypt legacy plaintext before exposing any records to the UI.
-                db.execSQL("PRAGMA secure_delete=ON")
+                db.query("PRAGMA secure_delete = ON").use { it.moveToFirst() }
                 val rows = mutableListOf<Triple<String, String, String>>()
                 db.query("SELECT id, title, content FROM vault_notes").use { cursor ->
                     while (cursor.moveToNext()) rows.add(Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
