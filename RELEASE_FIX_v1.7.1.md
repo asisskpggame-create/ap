@@ -20,6 +20,5 @@ Add the original APK signing keystore and its credentials in the repository's Ac
 - RELEASE_KEYSTORE_PASSWORD
 - RELEASE_KEY_ALIAS
 - RELEASE_KEY_PASSWORD
-- RELEASE_CERT_SHA256 (certificate fingerprint of the installed previous APK, verified independently)
 
-CI checks the fingerprint before publishing. Without these values the release job deliberately stops, but the CI debug APK can still be built for verification.
+Both public APKs in release v1.7.0R-56 were independently verified with the Android APK signature verifier and share certificate SHA-256 `f6fa92e9503eaafda67eba688e4bc77d539aeb813aeb01188be503eb36a77890`. CI compares the actual new APK signature against this fixed fingerprint. It validates a signed candidate on the hotfix branch but publishes only on main/tag. Without the matching private signing key the release job deliberately stops, but the CI debug APK can still be built for verification. The original workflow generated an ephemeral debug keystore when none existed, so earlier releases may have different signing certificates; compatibility is only confirmed against the most recent prior public release.
