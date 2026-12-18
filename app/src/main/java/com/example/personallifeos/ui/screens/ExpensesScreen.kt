@@ -168,7 +168,7 @@ fun ExpensesScreen(
     var debtTitle by remember { mutableStateOf("") }
     var debtPerson by remember { mutableStateOf("") }
     var debtAmount by remember { mutableStateOf("") }
-    var debtDueDate by remember { mutableStateOf("۱۴۰۵/۰۸/۲۰") }
+    var debtDueDate by remember { mutableStateOf(com.example.personallifeos.util.JalaliDate.daysFromNow(15)) }
     var selectedDebtType by remember { mutableStateOf(DebtType.DEBT) }
     var debtInstallmentsCount by remember { mutableStateOf("4") }
     var activePaymentDebt by remember { mutableStateOf<DebtItem?>(null) }
@@ -185,7 +185,7 @@ fun ExpensesScreen(
     val totalIncome = PersianUtils.aggregateIncomesToman(expenses)
     val totalTransfer = PersianUtils.aggregateTransfersToman(expenses)
     val netBalance = PersianUtils.aggregateNetBalanceToman(expenses)
-    val safeToSpendSummary = PersianUtils.calculateSafeToSpend(25_000_000L, expenses, debts)
+    val safeToSpendSummary = PersianUtils.calculateSafeToSpend(categoryBudgets.sumOf { it.monthlyLimitToman }, PersianUtils.expensesThisMonth(expenses), debts)
     val accountBalances = PersianUtils.aggregateAccountBalances(expenses)
     val totalDebtsRemaining = PersianUtils.aggregateTotalDebtsRemainingToman(debts)
     val totalReceivablesRemaining = PersianUtils.aggregateTotalReceivablesRemainingToman(debts)
@@ -1480,7 +1480,7 @@ fun ExpensesScreen(
                                 color = TextPrimary,
                                 fontSize = 14.sp
                             )
-                            val spentByCat = expenses
+                            val spentByCat = PersianUtils.expensesThisMonth(expenses)
                                 .filter { it.type == TransactionType.EXPENSE }
                                 .groupBy { it.category }
                                 .mapValues { e -> e.value.sumOf { it.amount } }

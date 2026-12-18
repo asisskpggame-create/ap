@@ -107,8 +107,8 @@ fun DashboardScreen(
     val focusTask = tasks.firstOrNull { !it.completed && (it.isMajorMission || it.priority.name == "URGENT") }
         ?: tasks.firstOrNull { !it.completed }
 
-    val totalIncome = expenses.filter { it.type.name == "INCOME" }.sumOf { it.amount }.coerceAtLeast(25_000_000L)
-    val totalExpense = expenses.filter { it.type.name == "EXPENSE" }.sumOf { it.amount }.coerceAtLeast(18_500_000L)
+    val totalIncome = expenses.filter { it.type.name == "INCOME" }.sumOf { it.amount }
+    val totalExpense = expenses.filter { it.type.name == "EXPENSE" }.sumOf { it.amount }
 
     LazyColumn(
         modifier = modifier

@@ -102,7 +102,7 @@ fun RecurringExpenseModal(
     var amountText by remember(initialItem) { mutableStateOf(initialItem?.amount?.toString() ?: "") }
     var selectedFrequency by remember(initialItem) { mutableStateOf(initialItem?.frequency ?: RecurringFrequency.MONTHLY) }
     var selectedCategory by remember(initialItem) { mutableStateOf(initialItem?.category ?: "قبوض و اینترنت") }
-    var nextDueDate by remember(initialItem) { mutableStateOf(initialItem?.nextDueDate ?: "۱۴۰۵/۰۸/۲۵") }
+    var nextDueDate by remember(initialItem) { mutableStateOf(initialItem?.nextDueDate ?: com.example.personallifeos.util.JalaliDate.daysFromNow(1)) }
     var note by remember(initialItem) { mutableStateOf(initialItem?.note ?: "") }
     var validationError by remember { mutableStateOf<String?>(null) }
 
@@ -340,8 +340,8 @@ fun RecurringExpenseModal(
                                             // auto suggest due date
                                             nextDueDate = when (freq) {
                                                 RecurringFrequency.DAILY -> "فردا • ساعت ۰۹:۰۰"
-                                                RecurringFrequency.WEEKLY -> "۱۴۰۵/۰۸/۱۲ (هفته آینده)"
-                                                RecurringFrequency.MONTHLY -> "۱۴۰۵/۰۸/۲۵"
+                                                RecurringFrequency.WEEKLY -> com.example.personallifeos.util.JalaliDate.daysFromNow(7)
+                                                RecurringFrequency.MONTHLY -> com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusMonths(1)).persian()
                                             }
                                         }
                                         .testTag(testTagKey),

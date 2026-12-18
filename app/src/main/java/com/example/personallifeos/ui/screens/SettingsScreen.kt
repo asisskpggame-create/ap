@@ -80,7 +80,7 @@ fun SettingsScreen(
 ) {
     var showResetConfirm by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
-    var backupPassphrase by remember { mutableStateOf("1234") }
+    var backupPassphrase by remember { mutableStateOf("") }
     var generatedBackupOutput by remember { mutableStateOf("") }
     val clipboardManager = LocalClipboardManager.current
 
@@ -464,7 +464,8 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = backupPassphrase,
                         onValueChange = { backupPassphrase = it },
-                        label = { Text("کلید رمزنگاری PBKDF2 / AES-GCM") },
+                        label = { Text("گذرواژه پشتیبان (حداقل ۱۲ کاراکتر)") },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -474,6 +475,7 @@ fun SettingsScreen(
                                 generatedBackupOutput = onExportEncryptedAes(backupPassphrase)
                                 clipboardManager.setText(AnnotatedString(generatedBackupOutput))
                             },
+                            enabled = backupPassphrase.length >= 12,
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldAccent),
                             modifier = Modifier.weight(1f)
                         ) {

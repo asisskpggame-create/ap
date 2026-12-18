@@ -191,7 +191,7 @@ fun TasksScreen(
 
     var showAddHabitDialog by remember { mutableStateOf(false) }
     var showAddGoalDialog by remember { mutableStateOf(false) }
-    var selectedJalaliDay by remember { mutableIntStateOf(5) }
+    var selectedJalaliDay by remember { mutableIntStateOf(com.example.personallifeos.util.JalaliDate.today().day) }
 
     // Handle Deep-Link from Android System Reminder Notification
     LaunchedEffect(initialOpenTopicId) {
@@ -211,9 +211,9 @@ fun TasksScreen(
             val matchesScope = when (taskScopeFilter) {
                 "INDEPENDENT" -> t.topicId == null
                 "TOPIC" -> t.topicId != null
-                "TODAY" -> t.dueDate == "۱۴۰۵/۰۸/۰۵"
-                "TOMORROW" -> t.dueDate == "۱۴۰۵/۰۸/۰۶"
-                "OVERDUE" -> !t.completed && t.status != TaskStatus.CANCELLED && t.dueDate < "۱۴۰۵/۰۸/۰۵"
+                "TODAY" -> com.example.personallifeos.util.JalaliDate.parse(t.dueDate) == com.example.personallifeos.util.JalaliDate.today()
+                "TOMORROW" -> com.example.personallifeos.util.JalaliDate.parse(t.dueDate) == com.example.personallifeos.util.JalaliDate.fromGregorian(java.time.LocalDate.now().plusDays(1))
+                "OVERDUE" -> !t.completed && t.status != TaskStatus.CANCELLED && com.example.personallifeos.util.JalaliDate.isBeforeToday(t.dueDate)
                 else -> true
             }
             matchesSearch && matchesCategory && matchesScope
@@ -464,7 +464,7 @@ fun TasksScreen(
                                 "TOPIC" to "متصل به تاپیک (${PersianUtils.formatPersianNumber(tasks.count { it.topicId != null }.toLong())})",
                                 "TODAY" to "امروز",
                                 "TOMORROW" to "فردا",
-                                "OVERDUE" to "عقب‌افتاده (${PersianUtils.formatPersianNumber(tasks.count { !it.completed && it.dueDate < "۱۴۰۵/۰۸/۰۵" }.toLong())})"
+                                "OVERDUE" to "عقب‌افتاده (${PersianUtils.formatPersianNumber(tasks.count { !it.completed && com.example.personallifeos.util.JalaliDate.isBeforeToday(it.dueDate) }.toLong())})"
                             )
                         ) { (key, label) ->
                             CategoryChip(
@@ -961,7 +961,7 @@ fun TasksScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = "تقویم تعاملی شمسی و نمای تقویمی مأموریت‌ها (آبان ۱۴۰۵)",
+                                        text = "نمای تقویمی مأموریت‌های ماه جاری",
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
                                         fontSize = 14.sp
@@ -972,20 +972,18 @@ fun TasksScreen(
                                         color = TextSecondary
                                     )
 
-                                    for (row in 0 until 5) {
+                                    for (row in 0 until 6) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             for (col in 1..6) {
                                                 val dayNum = row * 6 + col
+                                                if (dayNum > com.example.personallifeos.util.JalaliDate.today().monthLength()) { Spacer(modifier = Modifier.weight(1f)); continue }
                                                 val isSelected = selectedJalaliDay == dayNum
-                                                val heatAlpha = when {
-                                                    dayNum <= 5 -> 0.85f
-                                                    dayNum % 3 == 0 -> 0.55f
-                                                    dayNum % 2 == 0 -> 0.30f
-                                                    else -> 0.12f
-                                                }
+                                                val date = com.example.personallifeos.util.JalaliDate.today().copy(day = dayNum)
+                                                val count = tasks.count { com.example.personallifeos.util.JalaliDate.parse(it.dueDate) == date }
+                                                val heatAlpha = if (count > 0) 0.65f else 0.12f
                                                 Box(
                                                     modifier = Modifier
                                                         .weight(1f)
@@ -1012,13 +1010,13 @@ fun TasksScreen(
                                     }
 
                                     val formattedDay = String.format(Locale.US, "%02d", selectedJalaliDay)
-                                    val selectedDateFa = PersianUtils.formatPersianNumber("1405/08/$formattedDay")
+                                    val selectedDateFa = com.example.personallifeos.util.JalaliDate.today().copy(day = selectedJalaliDay).persian()
                                     val dayTasksCount = tasks.count { it.dueDate == selectedDateFa }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = CyanPrimary, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "وضعیت ${PersianUtils.formatPersianNumber(selectedJalaliDay.toLong())} آبان ۱۴۰۵: ${PersianUtils.formatPersianNumber(dayTasksCount.toLong())} مأموریت زمان‌بندی‌شده • ${PersianUtils.formatPersianNumber(habits.count { it.completedToday }.toLong())} عادت فعال",
+                                            text = "وضعیت ${selectedDateFa}: ${PersianUtils.formatPersianNumber(dayTasksCount.toLong())} مأموریت زمان‌بندی‌شده • ${PersianUtils.formatPersianNumber(habits.count { it.completedToday }.toLong())} عادت فعال",
                                             fontSize = 11.sp,
                                             color = CyanPrimary,
                                             fontWeight = FontWeight.Bold
@@ -1505,7 +1503,7 @@ fun TaskRowItem(
                         Text("•", color = TextMuted, fontSize = 11.sp)
                         Text(
                             text = "موعد: ${task.dueDate}",
-                            color = if (!task.completed && task.dueDate < "۱۴۰۵/۰۸/۰۵") RoseDanger else TextMuted,
+                            color = if (!task.completed && com.example.personallifeos.util.JalaliDate.isBeforeToday(task.dueDate)) RoseDanger else TextMuted,
                             fontSize = 11.sp
                         )
                         if (task.subtasks.isNotEmpty()) {

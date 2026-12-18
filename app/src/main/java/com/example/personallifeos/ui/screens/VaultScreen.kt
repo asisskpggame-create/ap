@@ -38,6 +38,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
+import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.example.personallifeos.util.VaultCrypto
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -74,10 +85,32 @@ fun VaultScreen(
     modifier: Modifier = Modifier
 ) {
     var isUnlocked by remember { mutableStateOf(false) }
-    var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     val revealedNotes = remember { mutableStateMapOf<String, Boolean>() }
+
+    val context = LocalContext.current
+    val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext?.takeIf { base -> base !== it } }.filterIsInstance<androidx.activity.ComponentActivity>().firstOrNull()
+    val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+    val credentialLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        isUnlocked = result.resultCode == Activity.RESULT_OK && keyguard.isDeviceSecure
+        pinError = if (isUnlocked) null else "احراز هویت انجام نشد."
+    }
+    DisposableEffect(activity) {
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                isUnlocked = false
+                showAddDialog = false
+                revealedNotes.clear()
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose {
+            activity?.lifecycle?.removeObserver(observer)
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
 
     if (!isUnlocked) {
         Box(
@@ -118,28 +151,10 @@ fun VaultScreen(
                     )
 
                     Text(
-                        text = "برای دسترسی به رمزها و یادداشت‌های رمزنگاری شده، رمز ۴ رقمی را وارد کنید (رمز پیش‌فرض: 1234):",
+                        text = "برای بازگشایی یادداشت‌های رمزگذاری‌شده، قفل امن دستگاه را تأیید کنید.",
                         fontSize = 12.sp,
                         color = TextSecondary,
                         modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-
-                    OutlinedTextField(
-                        value = pinInput,
-                        onValueChange = {
-                            if (it.length <= 8) {
-                                pinInput = it
-                                pinError = null
-                            }
-                        },
-                        placeholder = { Text("رمز عبور", fontSize = 13.sp) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth(0.8f)
-                            .testTag("vault_pin_input"),
-                        shape = RoundedCornerShape(12.dp)
                     )
 
                     pinError?.let {
@@ -148,12 +163,11 @@ fun VaultScreen(
 
                     Button(
                         onClick = {
-                            if (pinInput == "1234" || pinInput.length >= 4) {
-                                isUnlocked = true
-                                pinError = null
-                            } else {
-                                pinError = "رمز عبور نادرست است (رمز پیش‌فرض: 1234)"
-                            }
+                            val intent = if (keyguard.isDeviceSecure) keyguard.createConfirmDeviceCredentialIntent(
+                                "بازگشایی صندوق", "قفل دستگاه را تأیید کنید"
+                            ) else null
+                            if (intent != null) credentialLauncher.launch(intent)
+                            else pinError = "ابتدا قفل امن گوشی را در تنظیمات اندروید فعال کنید."
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = CyanPrimary),
                         shape = RoundedCornerShape(12.dp),
@@ -226,7 +240,7 @@ fun VaultScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = note.title,
+                                    text = runCatching { VaultCrypto.decrypt(note.title, "${note.id}:title") }.getOrElse { "یادداشت غیرقابل رمزگشایی" },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
@@ -260,7 +274,7 @@ fun VaultScreen(
                                 .padding(12.dp)
                         ) {
                             Text(
-                                text = if (isRevealed) note.content else "••••••••••••••••••••••••••••••••",
+                                text = if (isRevealed) runCatching { VaultCrypto.decrypt(note.content, "${note.id}:content") }.getOrElse { "کلید رمزگشایی در دسترس نیست." } else "••••••••••••••••••••••••••••••••",
                                 color = if (isRevealed) CyanPrimary else TextMuted,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 13.sp
@@ -272,7 +286,7 @@ fun VaultScreen(
         }
     }
 
-    if (showAddDialog) {
+    if (isUnlocked && showAddDialog) {
         var noteTitle by remember { mutableStateOf("") }
         var noteContent by remember { mutableStateOf("") }
         var noteCategory by remember { mutableStateOf("رمزهای عبور") }
