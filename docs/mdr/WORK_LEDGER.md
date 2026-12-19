@@ -17,7 +17,7 @@
 | CAL-01 | FREE | AI-A (این گفت‌وگو) | CalendarScreen.kt، util/calendar/** جدید، تست اختصاصی | fresh main | none | none |
 | TOP-01 | FREE | AI-B (همکار) | TopicsScreen.kt, TopicManagementSheets.kt؛ UI-only | fresh main | none | none |
 | ARCH-01 | FREE | AI-B یا backend collaborator | docs/architecture/** جدید، فقط طرح contract | fresh main | none | none |
-| CI-01 | BLOCKED | Coordinator | .github/workflows/** و release policy | fresh main | none | نیاز تأیید مالک |
+| CI-01 | CLAIMED | AI-A / CI-01-20261219-ai-a | .github/workflows/android-apk.yml | f90ef866f0e18840337b113acf96f307abe49d09 | feat/ci-01-p0-release-gate | 2026-12-19; review within 24h |
 | FINANCE | FROZEN | Owner | هیچ | - | - | تا تصمیم جدید مالک |
 | CORE-01, DB-01, TASK-01, GOAL-01, HABIT-01, HEALTH-01, DASH-01, SERVER-01, AUTH-01, SYNC-01, BILL-01, SEC-01, AI-01, OPS-01, PERF-01, RELEASE-01 | PLANNED | طبق WORKSTREAMS | طبق WORKSTREAMS | fresh main | none | پیش‌نیازها بررسی شوند |
 
@@ -69,3 +69,6 @@ blockers: []
 | 2026-12-18 | D-002 | Local-first + selective delta sync؛ سرور modular monolith پیشنهادی | Proposal، نیاز ADR و benchmark |
 | 2026-12-18 | D-003 | coord/mdr برای claim اتمیک؛ no direct main (انتشار خودکار فعلی) | مرجع این هماهنگی؛ تغییر policy نیاز مالک |
 | 2026-12-18 | D-004 | CAL-01 و TOP-01 محدود، نوشتن shared ممنوع؛ ARCH-01 موازی | پیشنهاد تقسیم؛ بدون claim فعال |
+
+### CI-01-20261219-ai-a
+Owner requested P0 implementation and roadmap registration. Exclusive BUILD/RELEASE claim limited to .github/workflows/android-apk.yml; read-only Gradle, release metadata and existing certificate expectation; no finance, DB, shared application code, signing secrets, or release deployment. Base f90ef866f0e18840337b113acf96f307abe49d09; coord parent 79bfb19218232b7c0946fee2e384094d46e9a090. Open PR #1 is docs-only. No concurrent workflow claim observed. Owner retains merge/release approval; Coordinator remains unassigned. P0 signing continuity remains blocked until matching original key is provided securely. Lease review within 24 hours; no automatic freeing.
