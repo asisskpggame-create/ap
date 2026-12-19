@@ -3,8 +3,13 @@ on:
   pull_request:
   push:
     branches: [main, master, 'hotfix/**']
-    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish signed v1.7.1 APK (owner approval required)'
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 jobs:
@@ -50,8 +55,11 @@ jobs:
           disable-animations: true
           script: bash ./gradlew connectedDebugAndroidTest --stacktrace
   release:
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/hotfix/v1.7.1-critical' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release == true
     needs: [verify, device-tests]
+    concurrency:
+      group: android-release-v1.7.1
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -103,7 +111,6 @@ jobs:
           path: release-assets/Personal-Life-OS-v1.7.1.apk
           if-no-files-found: error
       - uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         with:
           tag_name: v1.7.1
           name: Personal Life OS v1.7.1 - Critical fixes
