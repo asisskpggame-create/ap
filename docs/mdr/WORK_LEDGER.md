@@ -17,7 +17,7 @@
 | CAL-01 | FREE | AI-A (این گفت‌وگو) | CalendarScreen.kt، util/calendar/** جدید، تست اختصاصی | fresh main | none | none |
 | TOP-01 | FREE | AI-B (همکار) | TopicsScreen.kt, TopicManagementSheets.kt؛ UI-only | fresh main | none | none |
 | ARCH-01 | FREE | AI-B یا backend collaborator | docs/architecture/** جدید، فقط طرح contract | fresh main | none | none |
-| CI-01 | CLAIMED | AI-A / CI-01-20261219-ai-a | .github/workflows/android-apk.yml | f90ef866f0e18840337b113acf96f307abe49d09 | feat/ci-01-p0-release-gate | 2026-12-19; review within 24h |
+| CI-01 | PR_READY | AI-A / CI-01-20261219-ai-a | .github/workflows/android-apk.yml | f90ef866f0e18840337b113acf96f307abe49d09 | feat/ci-01-p0-release-gate / [PR #4](https://github.com/asisskpggame-create/ap/pull/4) | 2026-12-19; review within 24h |
 | FINANCE | FROZEN | Owner | هیچ | - | - | تا تصمیم جدید مالک |
 | CORE-01, DB-01, TASK-01, GOAL-01, HABIT-01, HEALTH-01, DASH-01, SERVER-01, AUTH-01, SYNC-01, BILL-01, SEC-01, AI-01, OPS-01, PERF-01, RELEASE-01 | PLANNED | طبق WORKSTREAMS | طبق WORKSTREAMS | fresh main | none | پیش‌نیازها بررسی شوند |
 
@@ -72,3 +72,6 @@ blockers: []
 
 ### CI-01-20261219-ai-a
 Owner requested P0 implementation and roadmap registration. Exclusive BUILD/RELEASE claim limited to .github/workflows/android-apk.yml; read-only Gradle, release metadata and existing certificate expectation; no finance, DB, shared application code, signing secrets, or release deployment. Base f90ef866f0e18840337b113acf96f307abe49d09; coord parent 79bfb19218232b7c0946fee2e384094d46e9a090. Open PR #1 is docs-only. No concurrent workflow claim observed. Owner retains merge/release approval; Coordinator remains unassigned. P0 signing continuity remains blocked until matching original key is provided securely. Lease review within 24 hours; no automatic freeing.
+
+### CI-01 handoff — 2026-12-19
+PR #4 / 8dbf1afae1af25bc57f3a8aec2ae1b144674a1b0, workflow-only release guard. Local Python PyYAML parse and 8 static assertions passed; new CI/device results pending. No runtime application, schema, Finance, or secrets modified. No merge or release; owner review required. Signing compatibility blocker remains. BUILD/RELEASE claim held through review. Product roadmap: [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md). Next: wait for PR #4 checks, owner approval, matching signing key via secure GitHub secrets, then separate migration/backup work with Coordinator locks.
