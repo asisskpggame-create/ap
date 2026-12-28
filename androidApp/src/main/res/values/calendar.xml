@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="calendar_views">
+        <item>سال</item><item>ماه</item><item>هفته</item><item>روز</item>
+    </string-array>
+    <string name="calendar_search">جست‌وجوی تقویم</string>
+    <string name="calendar_search_hint">رویداد، کار یا هدف</string>
+    <string name="calendar_add">افزودن رویداد یا کار</string>
+    <string name="agenda_day">فهرست روز</string>
+    <string-array name="hijri_months">
+        <item>محرم</item><item>صفر</item><item>ربیع‌الاول</item><item>ربیع‌الثانی</item>
+        <item>جمادی‌الاول</item><item>جمادی‌الثانی</item><item>رجب</item><item>شعبان</item>
+        <item>رمضان</item><item>شوال</item><item>ذی‌القعده</item><item>ذی‌الحجه</item>
+    </string-array>
+    <string name="hijri_date">%1$s %2$s %3$s قمری</string>
+    <string name="holiday">تعطیل رسمی</string>
+    <string name="friday">جمعه</string>
+    <string name="occasions_month">مناسبت‌های %1$s</string>
+    <string name="holiday_only">فقط تعطیلات رسمی</string>
+    <string name="official_calendar_source">تقویم رسمی کشور و ضمیمه‌ها • مرکز تقویم دانشگاه تهران</string>
+    <string name="select_month">انتخاب ماه و سال</string>
+    <string name="previous_year">سال قبل</string>
+    <string name="next_year">سال بعد</string>
+    <string name="no_holidays">این ماه به‌جز جمعه‌ها تعطیلی رسمی ندارد.</string>
+    <string name="close_calendar">بستن</string>
+    <string name="event_key">رویداد</string>
+    <string name="goal_key">مهلت هدف</string>
+    <string name="occurrence_count">%1$s مناسبت</string>
+</resources>

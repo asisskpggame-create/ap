@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drag_item">برای جابه‌جایی بکشید</string>
+    <string name="kanban">کانبان</string>
+    <string name="list_view">فهرست</string>
+    <string name="move_item">انتقال</string>
+    <string name="add_short">＋</string>
+    <string name="board_help">ستون‌ها را ورق بزنید. برای جابه‌جایی کارت، دستگیرهٔ ⠿ را بکشید یا «انتقال» را بزنید.</string>
+    <string name="drop_here">کارت را اینجا رها کنید</string>
+    <string name="undo_block">واگرد</string>
+    <string name="redo_block">بازانجام</string>
+    <string name="add_block">＋ بلوک</string>
+    <string name="templates">قالب‌های آماده</string>
+    <string name="append_template">قالب انتخابی به انتهای یادداشت اضافه می‌شود.</string>
+    <string name="block_hint">برای شروع یک بلوک یا قالب انتخاب کنید. برای تغییر ترتیب، دستگیرهٔ ⠿ را بکشید.</string>
+    <string name="block_text">متن</string>
+    <string name="block_heading">سرفصل</string>
+    <string name="block_check">چک‌لیست</string>
+    <string name="block_bullet">فهرست</string>
+    <string name="block_quote">نقل‌قول</string>
+    <string name="block_code">کد</string>
+    <string name="block_divider">جداکننده</string>
+    <string name="block_actions">گزینه‌ها</string>
+    <string name="insert_below">افزودن متن زیر این بلوک</string>
+    <string name="duplicate_block">ساخت نسخهٔ مشابه</string>
+    <string name="move_up">یک ردیف بالاتر</string>
+    <string name="move_down">یک ردیف پایین‌تر</string>
+    <string name="delete_block">حذف بلوک</string>
+    <string name="new_folder">＋ پوشه</string>
+    <string name="folder_name">نام پوشه</string>
+    <string name="in_folder">مسیر ذخیره  ‌%1$s  ▾</string>
+    <string name="root_folder">خانهٔ تاپیک‌ها</string>
+    <string name="up_folder">↑ برگشت به پوشهٔ بالاتر</string>
+    <string name="folder_nonempty">برای بایگانی این پوشه، ابتدا همهٔ موارد داخل آن را منتقل کنید.</string>
+    <string name="folder_count">پوشه • %1$s مورد</string>
+    <string name="invalid_folder">مسیر معتبر نیست یا پوشه‌ای با همین نام در مقصد وجود دارد.</string>
+    <string name="folder_drag">دستگیرهٔ ⠿ را روی پوشهٔ مقصد بکشید یا مسیر ذخیره را در ویرایش تغییر دهید.</string>
+</resources>

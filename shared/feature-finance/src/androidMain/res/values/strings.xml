@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Persian UI text of :shared:feature-finance (ROADMAP §3 ✅10). Numbers are formatted in code (MoneyFormat); only labels live here. -->
+<resources>
+    <string name="finance_title">امور مالی</string>
+
+    <!-- %1$s = digits already formatted by MoneyFormat -->
+    <string name="finance_amount_toman">%1$s تومان</string>
+
+    <string name="finance_accounts_title">موجودی حساب‌ها</string>
+    <string name="finance_accounts_total">مجموع</string>
+    <string name="finance_accounts_empty">هنوز حسابی ثبت نشده است.</string>
+
+    <!-- %1$s = Jalali month name, %2$s = Persian-digit year -->
+    <string name="finance_month_title">درآمد و هزینه‌ی %1$s %2$s</string>
+    <string name="finance_income">درآمد</string>
+    <string name="finance_expense">هزینه</string>
+
+    <string name="finance_safe_title">مبلغ قابل‌خرج</string>
+    <string name="finance_safe_shortfall">کسری</string>
+    <string name="finance_formula_show">فرمول</string>
+    <string name="finance_formula_hide">بستن فرمول</string>
+    <string name="finance_formula_cap_income">درآمد ماه</string>
+    <string name="finance_formula_cap_budget">سقف بودجه‌ی ماه</string>
+    <string name="finance_formula_expense">منهای هزینه‌های ماه</string>
+    <string name="finance_formula_debt">منهای بدهی‌های سررسیدشده یا بدون سررسید</string>
+    <string name="finance_formula_result">قابل‌خرج</string>
+
+    <string name="finance_not_enough_data">برای این ماه هنوز درآمد یا هزینه‌ای ثبت نشده است؛ پس مبلغ قابل‌خرج قابل‌محاسبه نیست.</string>
+    <string name="finance_failed">خواندن اطلاعات مالی انجام نشد.</string>
+    <string name="finance_retry">تلاش دوباره</string>
+
+    <string name="finance_transfer">انتقال</string>
+    <string name="finance_amount">مبلغ</string>
+    <string name="finance_search">جستجو</string>
+    <string name="finance_transactions_empty">تراکنشی پیدا نشد.</string>
+
+    <string name="finance_debts_empty">بدهی یا طلبی ثبت نشده است.</string>
+    <string name="finance_debt_owed_by_me">بدهی من</string>
+    <string name="finance_debt_owed_to_me">طلب من</string>
+    <string name="finance_debt_total">کل</string>
+    <string name="finance_debt_paid">پرداخت‌شده</string>
+    <string name="finance_debt_remaining">باقی‌مانده</string>
+    <string name="finance_debt_settled">تسویه‌شده</string>
+    <!-- %1$s = Persian-digit Jalali date -->
+    <string name="finance_debt_due">سررسید: %1$s</string>
+
+    <!-- %1$s = Persian-digit percent -->
+    <string name="finance_budget_percent">%1$s٪ مصرف شده</string>
+    <string name="finance_budget_spent">هزینه‌شده</string>
+    <string name="finance_budget_remaining">باقی‌مانده بودجه</string>
+    <string name="finance_report_uncategorised">بدون دسته</string>
+
+    <!-- forms (P3-2b/c, P3-3b/c, P3-4c) -->
+    <string name="finance_amount_toman_label">مبلغ (تومان)</string>
+    <string name="finance_account">حساب</string>
+    <string name="finance_from_account">از حساب</string>
+    <string name="finance_to_account">به حساب</string>
+    <string name="finance_category">دسته</string>
+    <string name="finance_title_label">عنوان</string>
+    <string name="finance_note">یادداشت</string>
+    <string name="finance_counterparty">طرف حساب</string>
+    <string name="finance_budget_limit">سقف ماهانه (تومان)</string>
+    <string name="finance_date_value">تاریخ: %1$s</string>
+    <string name="finance_save">ذخیره</string>
+    <string name="finance_pay">ثبت پرداخت</string>
+    <string name="finance_err_required">این فیلد الزامی است.</string>
+    <string name="finance_err_amount">مبلغ معتبر نیست؛ یک عدد مثبت وارد کنید.</string>
+    <string name="finance_err_same_account">حساب مبدأ و مقصد نباید یکی باشند.</string>
+    <string name="finance_err_duplicate_category">برای این دسته قبلاً بودجه ثبت شده است.</string>
+    <string name="finance_err_exceeds_remaining">مبلغ بیشتر از باقی‌مانده‌ی بدهی است.</string>
+    <string name="finance_err_already_settled">این بدهی قبلاً تسویه شده است.</string>
+
+    <string name="finance_delete">حذف</string>
+    <string name="finance_cancel">انصراف</string>
+    <string name="finance_delete_title">حذف تراکنش</string>
+    <string name="finance_delete_message">این تراکنش برای همیشه حذف می‌شود. ادامه می‌دهید؟</string>
+
+    <string name="finance_filter_this_month">این ماه</string>
+
+    <string-array name="finance_jalali_months">
+        <item>فروردین</item>
+        <item>اردیبهشت</item>
+        <item>خرداد</item>
+        <item>تیر</item>
+        <item>مرداد</item>
+        <item>شهریور</item>
+        <item>مهر</item>
+        <item>آبان</item>
+        <item>آذر</item>
+        <item>دی</item>
+        <item>بهمن</item>
+        <item>اسفند</item>
+    </string-array>
+</resources>

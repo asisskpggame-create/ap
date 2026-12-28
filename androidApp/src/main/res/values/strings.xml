@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Personal Life OS</string>
+    <string name="add_task">کار جدید</string>
+    <string name="edit_task">ویرایش کار</string>
+    <string name="remove_task">حذف کار</string>
+    <string name="delete_confirm">«%1$s» و زیرکارهایش به سطل زباله منتقل شوند؟</string>
+    <string name="cancel">انصراف</string>
+    <string name="db_error">دسترسی به اطلاعات ممکن نشد. دوباره تلاش کنید.</string>
+    <string name="retry">تلاش دوباره</string>
+    <string name="first_task">اولین کارتان را ثبت کنید</string>
+    <string name="first_task_tip">برای هر کار می‌توانید اولویت، تاریخ شمسی و زیرکار تعیین کنید.</string>
+    <string name="progress_count">%1$s از %2$s کار انجام شده</string>
+    <string name="all_tasks">همه</string>
+    <string name="open_tasks">مانده</string>
+    <string name="done_tasks">انجام‌شده</string>
+    <string name="today_date">امروز، %1$s</string>
+    <string name="sms_title">بررسی پیامک</string>
+    <string name="sms_hint">متن یک پیامک بانکی را بدون رمز وارد کنید. با خروج از صفحه یا رفتن برنامه به پس‌زمینه، متن پاک می‌شود. تراکنشی ثبت نمی‌شود.</string>
+    <string name="sms_input">متن پیامک بانکی</string>
+    <string name="sms_amount">مبلغ تراکنش</string>
+    <string name="sms_balance">مانده حساب</string>
+    <string name="sms_unknown">مبلغ یا واحد پول مشخص نیست، یا پیامک مربوط به تراکنش موفق نیست.</string>
+    <string name="toman">%1$s تومان</string>
+    <string name="clear_sms">پاک کردن متن</string>
+    <string name="back">بازگشت</string>
+    <string name="calendar">تقویم</string>
+    <string name="tasks">کارها</string>
+    <string name="topics">تاپیک‌ها</string>
+    <string name="today">امروز</string>
+    <string name="weekly">هفتگی</string>
+    <string name="monthly">ماهانه</string>
+    <string name="previous">قبلی</string>
+    <string name="next">بعدی</string>
+    <string name="new_topic">تاپیک جدید</string>
+    <string name="edit_topic">ویرایش تاپیک</string>
+    <string name="topic_title">عنوان تاپیک</string>
+    <string name="topic_search">جست‌وجو در عنوان، یادداشت و برچسب</string>
+    <string name="save">ذخیره</string>
+    <string name="create_from_line">ساخت کار</string>
+    <string name="empty_topics">برای کار، درس یا پروژه‌های شخصی یک تاپیک بسازید.</string>
+    <string name="empty_day">برای این روز کار یا رویدادی ثبت نشده.</string>
+    <string name="date_label">%1$s %2$s %3$s</string>
+    <string name="day_label">%1$s، %2$s برنامه</string>
+    <string name="topic_progress">%1$s از %2$s کار</string>
+    <string-array name="months">
+        <item>فروردین</item><item>اردیبهشت</item><item>خرداد</item>
+        <item>تیر</item><item>مرداد</item><item>شهریور</item>
+        <item>مهر</item><item>آبان</item><item>آذر</item>
+        <item>دی</item><item>بهمن</item><item>اسفند</item>
+    </string-array>
+    <string-array name="weekdays">
+        <item>شنبه</item><item>یکشنبه</item><item>دوشنبه</item><item>سه‌شنبه</item>
+        <item>چهارشنبه</item><item>پنجشنبه</item><item>جمعه</item>
+    </string-array>
+    <string name="reminder_channel_name">یادآورها</string>
+    <string name="security">امنیت</string>
+    <string name="private_reminder">برای دیدن جزئیات یادآور، برنامه را باز کنید.</string>
+</resources>

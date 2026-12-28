@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autosave_ready">ذخیرهٔ خودکار روشن است</string>
+    <string name="autosave_busy">در حال ذخیره…</string>
+    <string name="autosave_done">روی دستگاه ذخیره شد</string>
+    <string name="autosave_partial">پیش‌نویس ذخیره شد. عنوان، مهلت یا مسیر را بررسی کنید.</string>
+    <string name="autosave_error">ذخیره نشد. پیش از خروج دوباره تلاش کنید.</string>
+    <string name="journal">پیش‌نویس‌ها و سطل زباله</string>
+    <string name="trash">سطل زباله</string>
+    <string name="drafts">پیش‌نویس‌ها</string>
+    <string name="versions">تاریخچهٔ ویرایش</string>
+    <string name="before_edit">پیش از ویرایش</string>
+    <string name="versions_hint">تا ۵۰ نسخهٔ قبلی نگه داشته می‌شود. زمان هر نسخه به وقت تهران و مربوط به لحظهٔ تغییر است.</string>
+    <string name="trash_hint">موارد این فهرست تا حذف دائمی قابل بازیابی‌اند. برای پیش‌نمایش روی یک مورد بزنید.</string>
+    <string name="draft_hint">نوشته‌های ناقص اینجا ذخیره می‌شوند. عنوان و مهلت را کامل کنید تا در تاپیک‌ها نمایش داده شوند.</string>
+    <string name="journal_search">جست‌وجو در عنوان</string>
+    <string name="journal_empty">موردی برای نمایش وجود ندارد.</string>
+    <string name="untitled">بدون عنوان</string>
+    <string name="resume_draft">ادامهٔ نوشتن</string>
+    <string name="to_trash">انتقال به سطل زباله</string>
+    <string name="purge">حذف دائمی</string>
+    <string name="move_trash_confirm">به سطل زباله منتقل شود؟ کارها و عادت‌های مرتبط باقی می‌مانند.</string>
+    <string name="purge_confirm">این مورد و تاریخچهٔ آن برای همیشه حذف شوند؟ این عمل قابل بازگشت نیست.</string>
+    <string name="version_confirm">این نسخه جایگزین نوشتهٔ فعلی شود؟ نسخهٔ فعلی در تاریخچه می‌ماند و اگر پیش‌نویس ناقصی وجود داشته باشد به سطل زباله منتقل می‌شود.</string>
+    <string name="restore_confirm">این مورد برگردانده شود؟ اگر پوشهٔ قبلی وجود نداشته باشد، به خانهٔ تاپیک‌ها منتقل می‌شود.</string>
+    <string name="restore_draft_confirm">یک نسخهٔ مستقل در پیش‌نویس‌ها ساخته شود؟</string>
+</resources>

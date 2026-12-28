@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Persian UI text of :shared:feature-vault (ROADMAP §3 ✅10). Never put note content here. -->
+<resources>
+    <string name="vault_locked_title">صندوق امن قفل است</string>
+    <string name="vault_locked_hint">یادداشت‌های خصوصی اینجا می‌مانند. بار اول برایشان رمز بساز.</string>
+    <string name="vault_unlock">بازگشایی صندوق</string>
+    <string name="vault_denied_cancelled">تأیید هویت لغو شد.</string>
+    <string name="vault_denied_no_device_lock">برای استفاده از صندوق امن باید در گوشی قفل صفحه (رمز، الگو یا اثر انگشت) تنظیم کنی.</string>
+    <string name="vault_denied_failed">تأیید هویت انجام نشد. دوباره تلاش کن.</string>
+
+    <string name="vault_empty">هنوز یادداشتی در صندوق امن نداری.</string>
+    <string name="vault_add">یادداشت جدید</string>
+    <string name="vault_lock_now">قفل کردن</string>
+    <string name="vault_updated">آخرین ویرایش: %1$s</string>
+    <string name="vault_failed">یادداشت‌ها خوانده نشد.</string>
+    <string name="vault_retry">تلاش دوباره</string>
+
+    <string name="vault_form_new">یادداشت جدید</string>
+    <string name="vault_form_edit">ویرایش یادداشت</string>
+    <string name="vault_form_title">عنوان</string>
+    <string name="vault_form_body">متن یادداشت</string>
+    <string name="vault_form_title_required">عنوان را وارد کن.</string>
+    <string name="vault_form_save">ذخیره</string>
+    <string name="vault_form_cancel">انصراف</string>
+    <string name="vault_form_delete">حذف</string>
+    <string name="vault_form_save_failed">یادداشت ذخیره نشد. دوباره تلاش کن.</string>
+    <string name="vault_delete_title">حذف یادداشت</string>
+    <string name="vault_delete_message">این یادداشت برای همیشه حذف می‌شود.</string>
+</resources>

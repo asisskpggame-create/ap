@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Persian UI text of :shared:feature-tasks (ROADMAP §3 ✅10). -->
+<resources>
+    <string name="tasks_search">جستجو در کارها</string>
+    <string name="tasks_category">دسته‌بندی</string>
+    <string name="tasks_priority">اولویت</string>
+    <string name="tasks_toggle">تغییر وضعیت %1$s</string>
+    <string name="tasks_empty">کاری پیدا نشد.</string>
+    <string name="tasks_overdue">عقب‌افتاده</string>
+    <string name="tasks_status_todo">انجام‌نشده</string>
+    <string name="tasks_status_in_progress">در حال انجام</string>
+    <string name="tasks_status_completed">انجام‌شده</string>
+    <string name="tasks_status_cancelled">لغوشده</string>
+
+    <string name="tasks_field_title">عنوان</string>
+    <string name="tasks_field_description">توضیح</string>
+    <string name="tasks_subtasks">زیرکارها</string>
+    <string name="tasks_add_subtask">افزودن زیرکار</string>
+    <string name="tasks_remove">حذف</string>
+    <string name="tasks_save">ذخیره</string>
+    <string name="tasks_cancel">انصراف</string>
+    <string name="tasks_err_required">این فیلد الزامی است.</string>
+    <string name="tasks_err_blank_subtask">عنوان زیرکار خالی است.</string>
+    <string name="tasks_err_duplicate_subtask">شناسه‌ی زیرکار تکراری است.</string>
+    <string name="tasks_cat_work">کار</string>
+    <string name="tasks_cat_personal">شخصی</string>
+    <string name="tasks_cat_finance">مالی</string>
+    <string name="tasks_cat_health">سلامت</string>
+    <string name="tasks_cat_study">مطالعه</string>
+    <string name="tasks_cat_growth">رشد</string>
+    <string name="tasks_pri_low">کم</string>
+    <string name="tasks_pri_medium">متوسط</string>
+    <string name="tasks_pri_high">زیاد</string>
+    <string name="tasks_pri_urgent">فوری</string>
+
+    <!-- %1$s etc. = digits already converted by PersianDigits -->
+    <string name="topic_progress">%1$s٪ پیشرفت</string>
+    <string name="topic_no_tasks">هنوز کاری برای این تاپیک ثبت نشده است.</string>
+    <string name="topic_counts">%1$s از %2$s کار انجام شده</string>
+    <string name="topic_overdue">عقب‌افتاده: %1$s</string>
+    <string name="topic_deadline">نزدیک‌ترین سررسید: %1$s</string>
+    <string name="habits_empty">هنوز عادتی ثبت نشده است.</string>
+    <string name="habits_streak">رشته‌ی %1$s روزه</string>
+
+    <string name="tasks_field_due_date">سررسید (شمسی)</string>
+    <string name="tasks_due_date_hint">مثلاً ۱۴۰۵/۰۹/۲۸ یا فردا؛ خالی = بدون سررسید</string>
+    <string name="tasks_err_due_date">تاریخ معتبر نیست.</string>
+    <string name="tasks_field_topic">تاپیک</string>
+    <string name="tasks_field_debt">بدهی مرتبط</string>
+    <string name="tasks_picker_none">هیچ‌کدام</string>
+</resources>
