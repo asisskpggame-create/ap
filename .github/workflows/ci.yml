@@ -35,8 +35,8 @@ jobs:
           if-no-files-found: ignore
 
   prerelease:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -50,31 +50,40 @@ jobs:
       - name: Assemble installable preview (development signature only)
         run: |
           set -euo pipefail
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' androidApp/build.gradle.kts)
+          test -n "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           bash ./gradlew :androidApp:assemblePreview --stacktrace
           mkdir -p release-assets
           shopt -s nullglob
           apks=(androidApp/build/outputs/apk/preview/*.apk)
           test "${#apks[@]}" -eq 1
-          cp "${apks[0]}" release-assets/LifeOS-v2.0.0-dev.12-preview.apk
+          cp "${apks[0]}" "release-assets/LifeOS-v$VERSION-preview.apk"
           signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           test -x "$signer"
-          "$signer" verify --verbose release-assets/LifeOS-v2.0.0-dev.12-preview.apk
+          "$signer" verify --verbose "release-assets/LifeOS-v$VERSION-preview.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: LifeOS-v2.0.0-dev.12-preview
-          path: release-assets/LifeOS-v2.0.0-dev.12-preview.apk
+          name: LifeOS-v${{ env.VERSION }}-preview
+          path: release-assets/*.apk
           if-no-files-found: error
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v2.0.0-dev.12-build.${{ github.run_number }}
-          name: LifeOS 2.0.0-dev.12 (Preview)
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
-          body: |
-            Development preview signed with the Android debug key, not production signing.
-            Separate application ID (com.lifeos.app); not an in-place update or migration of the prior stable app.
-            CI build and unit tests gate publication. Real-device acceptance remains unverified.
-            Do not rely on this preview for important personal or financial data.
-          files: release-assets/LifeOS-v2.0.0-dev.12-preview.apk
-          fail_on_unmatched_files: true
+      # Immutable releases: assets must be attached before publishing.
+      # "gh release create <files>" creates a draft, uploads, then publishes.
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Development preview signed with the Android debug key, not production signing.
+          Separate application ID (com.lifeos.app); not an in-place update or migration of the prior stable app.
+          CI build and unit tests gate publication. Real-device acceptance remains unverified.
+          Do not rely on this preview for important personal or financial data.
+          NOTES
+          gh release create "v$VERSION-build.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            release-assets/*.apk \
+            --target "$GITHUB_SHA" \
+            --title "LifeOS $VERSION (Preview)" \
+            --notes-file notes.md \
+            --prerelease \
+            --latest=false
