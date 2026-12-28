@@ -12,8 +12,8 @@ android {
         applicationId = "com.lifeos.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.0.0-dev.12"
+        versionCode = 15
+        versionName = "2.0.0-dev.15"
     }
 
     val releaseKeystore = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull
@@ -54,6 +54,7 @@ dependencies {
     implementation(project(":shared:core-domain"))
     implementation(project(":shared:core-data"))
     implementation(project(":shared:feature-sms"))
+    implementation(project(":shared:feature-finance"))
     implementation(project(":shared:feature-tasks"))
     implementation(project(":shared:feature-dashboard"))
     implementation(project(":shared:feature-vault"))

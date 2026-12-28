@@ -107,6 +107,7 @@ internal fun DashboardHome(today: LocalDate, state: WorkState, model: TasksModel
                 }
             }
         }
+        item("finance") { FinanceEntry(today) }
         item("today") {
             DayHeader(today, day, focus, minute, ::openDay) {
                 when (focus) {

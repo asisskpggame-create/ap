@@ -3,6 +3,10 @@ package com.lifeos.core.data
 import android.content.Context
 import java.io.InputStream
 import java.io.OutputStream
+import com.lifeos.core.data.repository.AccountRepositoryImpl
+import com.lifeos.core.data.repository.TransactionRepositoryImpl
+import com.lifeos.core.data.repository.DebtRepositoryImpl
+import com.lifeos.core.data.repository.BudgetRepositoryImpl
 import com.lifeos.core.data.repository.HabitRepositoryImpl
 import com.lifeos.core.data.repository.RoomEncryptedVaultStore
 import com.lifeos.core.domain.repository.EncryptedVaultStore
@@ -31,6 +35,11 @@ class AndroidStorage(context: Context) {
     val journal by lazy { WorkspaceJournal(database) }
     val extras by lazy { WorkspaceExtras(database) }
     val habits by lazy { HabitRepositoryImpl(database.habitDao(), RoomTransactionRunner(database)) }
+
+    val accounts by lazy { AccountRepositoryImpl(database.accountDao()) }
+    val transactions by lazy { TransactionRepositoryImpl(database.transactionDao()) }
+    val debts by lazy { DebtRepositoryImpl(database.debtDao(), RoomTransactionRunner(database)) }
+    val budgets by lazy { BudgetRepositoryImpl(database.budgetDao()) }
 
     val tasks: TaskRepository by lazy {
         TaskRepositoryImpl(database.taskDao(), RoomTransactionRunner(database))

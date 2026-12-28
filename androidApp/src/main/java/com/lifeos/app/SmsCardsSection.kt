@@ -117,6 +117,29 @@ internal fun SmsCardsSection() {
                 if (item.amount == null) Text("نیاز به بررسی: متن پیامک را بالا جای‌گذاری کنید.")
                 else Text((item.direction?.persianName().orEmpty()) + " " + item.amount + " تومان")
                 item.balance?.let { Text("مانده: $it تومان") }
+                var picking by remember(item.key) { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { picking = true }) { Text("انتخاب کارت") }
+                    DropdownMenu(picking, onDismissRequest = { picking = false }) {
+                        current.cards.forEach { entry ->
+                            DropdownMenuItem(
+                                text = { Text(entry.bank.persianName() + " •••• " + PersianDigits.toPersian(entry.lastFour)) },
+                                onClick = {
+                                    picking = false
+                                    run {
+                                        SmsStore.update(context) { old ->
+                                            old.copy(items = old.items.map {
+                                                if (it.key == item.key) it.copy(cardId = entry.id) else it
+                                            })
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+                SmsRecordButton(item, card?.lastFour,
+                    (item.direction?.persianName() ?: "پیامک") + " " + card?.bank?.persianName().orEmpty())
             }
         }
     }
